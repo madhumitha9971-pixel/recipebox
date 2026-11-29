@@ -1,220 +1,106 @@
-import { Component, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import DishStage3D from "../components/DishStage3D";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 
-class Stage3DErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false };
-  }
+const LOOKUP_URL = "https://www.themealdb.com/api/json/v1/1/lookup.php?i=";
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="stage-box">
-          <div className="stage-bar">
-            <span>Dish Preview</span>
-          </div>
-          <div style={{ padding: "1.25rem", textAlign: "center" }}>
-            <p style={{ margin: 0, fontSize: "0.9rem" }}>
-              3D preview isn&apos;t supported on this screen, showing dish photo instead.
-            </p>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-function formatMeal(raw) {
-  if (!raw) return null;
-
-  const ingredients = [];
+function parseIngredients(meal) {
+  if (!meal) return [];
+  const list = [];
   for (let i = 1; i <= 20; i++) {
-    const name = raw[`strIngredient${i}`]?.trim();
-    const measure = raw[`strMeasure${i}`]?.trim();
-    if (name) {
-      ingredients.push({
-        id: `${raw.idMeal}-ing-${i}`,
-        name,
-        measure: measure || "As needed",
-        thumb: `https://www.themealdb.com/images/ingredients/${encodeURIComponent(name)}-Small.png`,
-      });
+    const ing = meal[`strIngredient${i}`]?.trim();
+    const measure = meal[`strMeasure${i}`]?.trim();
+    if (ing) {
+      list.push(measure ? `${measure} ${ing}` : ing);
     }
   }
-
-  const steps = (raw.strInstructions || "")
-    .split(/\r?\n+/)
-    .map((line) => line.replace(/^step\s*\d+[:.-]?\s*/i, "").trim())
-    .filter((line) => line.length > 2);
-
-  return {
-    id: raw.idMeal,
-    name: raw.strMeal,
-    category: raw.strCategory || "General",
-    area: raw.strArea || "International",
-    image: raw.strMealThumb,
-    youtube: raw.strYoutube || "",
-    ingredients,
-    steps,
-  };
+  return list;
 }
 
-export default function RecipePage({ savedIds = [], onToggleSave = () => {} }) {
+export default function RecipePage({ savedIds, onToggleSave }) {
   const { id } = useParams();
-  const [meal, setMeal] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [doneIngredients, setDoneIngredients] = useState({});
+  const location = useLocation();
+  const [meal, setMeal] = useState(location.state?.meal || null);
+  const [loading, setLoading] = useState(!location.state?.meal);
 
   useEffect(() => {
+    if (meal && String(meal.idMeal) === String(id)) return;
     let active = true;
-    setLoading(true);
-    setError("");
-    setDoneIngredients({});
 
-    fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${encodeURIComponent(id)}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load recipe details.");
-        return res.json();
-      })
-      .then((data) => {
-        if (!active) return;
-        const rawMeal = data?.meals?.[0];
-        if (!rawMeal) {
-          setError("We couldn't find that recipe.");
-          setMeal(null);
-        } else {
-          setMeal(formatMeal(rawMeal));
-        }
-      })
-      .catch((err) => {
+    async function loadMeal() {
+      setLoading(true);
+      try {
+        const res = await fetch(`${LOOKUP_URL}${encodeURIComponent(id)}`);
+        const data = await res.json();
         if (active) {
-          setError(err.message || "Network error while loading recipe.");
-          setMeal(null);
+          setMeal(data.meals?.[0] || null);
         }
-      })
-      .finally(() => {
+      } catch {
+        if (active) setMeal(null);
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    }
 
+    loadMeal();
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, meal]);
 
-  const toggleIng = (ingId) => {
-    setDoneIngredients((prev) => ({ ...prev, [ingId]: !prev[ingId] }));
-  };
-
-  if (loading) {
-    return (
-      <div className="center-msg">
-        <p>Loading recipe details...</p>
-      </div>
-    );
-  }
-
-  if (error || !meal) {
-    return (
-      <div className="center-msg error-card">
-        <h2>Oops!</h2>
-        <p>{error || "Recipe not found."}</p>
-        <Link to="/" className="btn-primary">
-          ← Back to Recipes
-        </Link>
-      </div>
-    );
-  }
-
-  const isSaved = Array.isArray(savedIds) && savedIds.includes(meal.id);
+  const isSaved = meal ? savedIds.includes(meal.idMeal) : false;
+  const ingredients = parseIngredients(meal);
 
   return (
-    <section className="detail-page">
-      <div className="detail-nav">
-        <Link to="/" className="back-btn">
-          ← Back to Search
+    <div className="app-shell theme-dark">
+      <header className="navbar">
+        <Link to="/" className="brand">
+          <span className="brand-dot" />
+          <span>← Back to RecipeBox</span>
         </Link>
-        <button
-          type="button"
-          className={`save-pill ${isSaved ? "saved" : ""}`}
-          onClick={() => onToggleSave(meal.id)}
-        >
-          {isSaved ? "♥ Saved" : "♡ Save Recipe"}
-        </button>
-      </div>
+        {meal && (
+          <button
+            type="button"
+            className="toggle-btn"
+            onClick={() => onToggleSave(meal.idMeal)}
+          >
+            {isSaved ? "♥ Saved" : "♡ Save Recipe"}
+          </button>
+        )}
+      </header>
 
-      <div className="detail-top-grid">
-        <div className="detail-info">
-          <div className="detail-badges">
-            <span className="badge-green">{meal.category}</span>
-            <span className="badge-cream">{meal.area}</span>
-          </div>
-          <h1>{meal.name}</h1>
-          <img src={meal.image} alt={meal.name} className="detail-thumb" />
-        </div>
+      <main className="main-wrap">
+        {loading && <p className="feedback">Loading recipe details...</p>}
+        {!loading && !meal && (
+          <p className="feedback">
+            Recipe not found. <Link to="/">Go back home</Link>
+          </p>
+        )}
+        {!loading && meal && (
+          <article className="detail-card">
+            <img
+              src={meal.strMealThumb}
+              alt={meal.strMeal}
+              className="detail-img"
+            />
+            <div className="detail-body">
+              <span className="eyebrow">
+                {meal.strArea || "Kitchen"} • {meal.strCategory || "Dish"}
+              </span>
+              <h1 className="hero-title">{meal.strMeal}</h1>
 
-        <Stage3DErrorBoundary>
-          <DishStage3D
-            imageUrl={meal.image}
-            title={meal.name}
-            ingredientCount={meal.ingredients.length}
-          />
-        </Stage3DErrorBoundary>
-      </div>
+              <h2>Ingredients</h2>
+              <ul className="ing-list">
+                {ingredients.map((item, index) => (
+                  <li key={`${item}-${index}`}>{item}</li>
+                ))}
+              </ul>
 
-      <div className="detail-bottom-grid">
-        <div className="panel">
-          <h2>Ingredients</h2>
-          <p className="hint">Tap an ingredient to check it off</p>
-          <ul className="ing-list">
-            {meal.ingredients.map((ing) => (
-              <li
-                key={ing.id}
-                className={doneIngredients[ing.id] ? "done" : ""}
-                onClick={() => toggleIng(ing.id)}
-              >
-                <img
-                  src={ing.thumb}
-                  alt={ing.name}
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                />
-                <span className="ing-title">{ing.name}</span>
-                <span className="ing-amt">{ing.measure}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="panel">
-          <h2>Instructions</h2>
-          <ol className="step-list">
-            {meal.steps.map((step, index) => (
-              <li key={index}>
-                <span className="step-badge">{index + 1}</span>
-                <p>{step}</p>
-              </li>
-            ))}
-          </ol>
-          {meal.youtube && (
-            <a
-              href={meal.youtube}
-              target="_blank"
-              rel="noreferrer"
-              className="yt-btn"
-            >
-              Watch on YouTube ↗
-            </a>
-          )}
-        </div>
-      </div>
-    </section>
+              <h2>Cooking Instructions</h2>
+              <p className="instructions-text">{meal.strInstructions}</p>
+            </div>
+          </article>
+        )}
+      </main>
+    </div>
   );
 }
