@@ -37,12 +37,12 @@ export function normalizeIngredientName(raw = "") {
   return cleaned;
 }
 
-export function extractNormalizedIngredients(meal) {
+export function cleanIngredients(meal) {
   if (!meal) return [];
 
   if (Array.isArray(meal.ingredients) && meal.ingredients.length > 0) {
     return meal.ingredients.map((item, idx) => ({
-      id: `${meal.idMeal}-ing-${idx}`,
+      id: `${meal.idMeal || "dish"}-ing-${idx}`,
       name: item.name,
       normalized: normalizeIngredientName(item.name),
       measure: item.measure || "",
@@ -50,29 +50,31 @@ export function extractNormalizedIngredients(meal) {
     }));
   }
 
-  const list = [];
+  const items = [];
   for (let i = 1; i <= 20; i += 1) {
-    const ing = meal[`strIngredient${i}`]?.trim();
+    const ingredient = meal[`strIngredient${i}`]?.trim();
     const measure = meal[`strMeasure${i}`]?.trim();
-    if (ing) {
-      list.push({
-        id: `${meal.idMeal}-ing-${i}`,
-        name: ing,
-        normalized: normalizeIngredientName(ing),
+    if (ingredient) {
+      items.push({
+        id: `${meal.idMeal || "dish"}-ing-${i}`,
+        name: ingredient,
+        normalized: normalizeIngredientName(ingredient),
         measure: measure || "",
-        label: measure ? `${measure} ${ing}` : ing,
+        label: measure ? `${measure} ${ingredient}` : ingredient,
       });
     }
   }
-  return list;
+  return items;
 }
 
-export function inferMealDiet(meal, ingredients) {
+export function inferMealDiet(meal, ingredients = []) {
   if (meal?.diet === "Veg" || meal?.diet === "Non-Veg") {
     return meal.diet;
   }
 
-  const text = `${meal?.strMeal || ""} ${meal?.strCategory || ""} ${ingredients
+  const list =
+    ingredients.length > 0 ? ingredients : cleanIngredients(meal);
+  const text = `${meal?.strMeal || ""} ${meal?.strCategory || ""} ${list
     .map((i) => i.name)
     .join(" ")}`.toLowerCase();
 
@@ -101,7 +103,7 @@ export function inferMealDiet(meal, ingredients) {
 }
 
 export function scoreFridgeMatch(meal, fridgeIngredients = []) {
-  const recipeIngredients = extractNormalizedIngredients(meal);
+  const recipeIngredients = cleanIngredients(meal);
   const normalizedFridge = fridgeIngredients
     .map((item) => normalizeIngredientName(item))
     .filter(Boolean);
@@ -142,7 +144,28 @@ export function scoreFridgeMatch(meal, fridgeIngredients = []) {
   };
 }
 
-export async function fetchDiscoveryRecipes({
+export async function fetchMealDetailsById(idMeal) {
+  const curated = CURATED_INDIAN_RECIPES.find(
+    (item) => String(item.idMeal) === String(idMeal)
+  );
+  if (curated) return curated;
+
+  const res = await fetch(
+    `${API_BASE}/lookup.php?i=${encodeURIComponent(idMeal || "")}`
+  );
+  if (!res.ok) throw new Error("Failed to load recipe details");
+  const data = await res.json();
+  return data.meals?.[0] || null;
+}
+
+export async function fetchSurpriseMeal() {
+  const res = await fetch(`${API_BASE}/random.php`);
+  if (!res.ok) throw new Error("Failed to fetch surprise recipe");
+  const data = await res.json();
+  return data.meals?.[0] || null;
+}
+
+export async function fetchMealsByQueryOrFilter({
   searchQuery = "",
   collection = "All",
 }) {
@@ -156,7 +179,7 @@ export async function fetchDiscoveryRecipes({
         .toLowerCase()
         .includes(lowerSearch);
       const inArea = (meal.strArea || "").toLowerCase().includes(lowerSearch);
-      const inIng = extractNormalizedIngredients(meal).some((ing) =>
+      const inIng = cleanIngredients(meal).some((ing) =>
         ing.normalized.includes(normalizeIngredientName(cleanSearch))
       );
       return inTitle || inCategory || inArea || inIng;
@@ -171,57 +194,58 @@ export async function fetchDiscoveryRecipes({
 
     const merged = new Map();
     for (const item of [...localMatches, ...apiMeals]) {
-      merged.set(item.idMeal, item);
+      if (item?.idMeal) merged.set(item.idMeal, item);
     }
     return Array.from(merged.values());
   }
 
   if (collection === "Indian & Regional") {
     const res = await fetch(`${API_BASE}/filter.php?a=Indian`);
-    const apiIndian = res.ok ? (await res.json()).meals || [] : [];
+    const data = res.ok ? await res.json() : { meals: [] };
+    const apiIndian = Array.isArray(data.meals) ? data.meals : [];
 
     const merged = new Map();
     for (const item of [...CURATED_INDIAN_RECIPES, ...apiIndian]) {
-      merged.set(item.idMeal, item);
+      if (item?.idMeal) merged.set(item.idMeal, item);
     }
     return Array.from(merged.values());
   }
 
   if (collection === "Vegetarian") {
-    const vegRes = await fetch(`${API_BASE}/filter.php?c=Vegetarian`);
-    const vegData = vegRes.ok ? await vegRes.json() : { meals: [] };
-    const apiVeg = Array.isArray(vegData.meals) ? vegData.meals : [];
+    const res = await fetch(`${API_BASE}/filter.php?c=Vegetarian`);
+    const data = res.ok ? await res.json() : { meals: [] };
+    const apiVeg = Array.isArray(data.meals) ? data.meals : [];
     const curVeg = CURATED_INDIAN_RECIPES.filter((m) => m.diet === "Veg");
 
     const merged = new Map();
     for (const item of [...curVeg, ...apiVeg]) {
-      merged.set(item.idMeal, item);
+      if (item?.idMeal) merged.set(item.idMeal, item);
     }
     return Array.from(merged.values());
   }
 
   if (collection === "Breakfast") {
-    const brkRes = await fetch(`${API_BASE}/filter.php?c=Breakfast`);
-    const brkData = brkRes.ok ? await brkRes.json() : { meals: [] };
-    const apiBrk = Array.isArray(brkData.meals) ? brkData.meals : [];
+    const res = await fetch(`${API_BASE}/filter.php?c=Breakfast`);
+    const data = res.ok ? await res.json() : { meals: [] };
+    const apiBrk = Array.isArray(data.meals) ? data.meals : [];
     const curBrk = CURATED_INDIAN_RECIPES.filter(
       (m) => m.strCategory === "Breakfast"
     );
 
     const merged = new Map();
     for (const item of [...curBrk, ...apiBrk]) {
-      merged.set(item.idMeal, item);
+      if (item?.idMeal) merged.set(item.idMeal, item);
     }
     return Array.from(merged.values());
   }
 
   const [seaRes, pastaRes] = await Promise.all([
-    fetch(`${API_BASE}/filter.php?c=Seafood`),
-    fetch(`${API_BASE}/filter.php?c=Pasta`),
+    fetch(`${API_BASE}/filter.php?c=Seafood`).catch(() => null),
+    fetch(`${API_BASE}/filter.php?c=Pasta`).catch(() => null),
   ]);
 
-  const seaData = seaRes.ok ? await seaRes.json() : { meals: [] };
-  const pastaData = pastaRes.ok ? await pastaRes.json() : { meals: [] };
+  const seaData = seaRes?.ok ? await seaRes.json() : { meals: [] };
+  const pastaData = pastaRes?.ok ? await pastaRes.json() : { meals: [] };
 
   const combined = [
     ...CURATED_INDIAN_RECIPES,
@@ -231,28 +255,7 @@ export async function fetchDiscoveryRecipes({
 
   const unique = new Map();
   for (const meal of combined) {
-    unique.set(meal.idMeal, meal);
+    if (meal?.idMeal) unique.set(meal.idMeal, meal);
   }
   return Array.from(unique.values());
-}
-
-export async function fetchFullRecipeById(idMeal) {
-  const curated = CURATED_INDIAN_RECIPES.find(
-    (item) => String(item.idMeal) === String(idMeal)
-  );
-  if (curated) return curated;
-
-  const res = await fetch(
-    `${API_BASE}/lookup.php?i=${encodeURIComponent(idMeal)}`
-  );
-  if (!res.ok) throw new Error("Failed to fetch full recipe");
-  const data = await res.json();
-  return data.meals?.[0] || null;
-}
-
-export async function fetchRandomRecipe() {
-  const res = await fetch(`${API_BASE}/random.php`);
-  if (!res.ok) throw new Error("Failed to fetch random recipe");
-  const data = await res.json();
-  return data.meals?.[0] || null;
 }
