@@ -3,9 +3,10 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { cleanIngredients, fetchMealDetailsById } from "../utils/mealService";
 
 export default function RecipePage({
-  savedIds,
+  savedIds = [],
   onToggleSave,
   onAddGroceryItems,
+  onAddGrocery,
 }) {
   const { id } = useParams();
   const location = useLocation();
@@ -58,13 +59,21 @@ export default function RecipePage({
     .map((s) => s.trim())
     .filter((s) => s.length > 6);
 
+  function handleAddIngredients() {
+    if (typeof onAddGroceryItems === "function") {
+      onAddGroceryItems(ingredients);
+    } else if (typeof onAddGrocery === "function") {
+      onAddGrocery(ingredients);
+    }
+  }
+
   return (
     <div className="rb-shell mode-dark">
       <header className="rb-header">
         <div className="rb-header-inner">
           <Link to="/" className="rb-brand">
             <span className="rb-brand-mark" />
-            <span>← RecipeBox</span>
+            <span>RecipeBox</span>
           </Link>
 
           <div className="rb-header-actions">
@@ -73,16 +82,16 @@ export default function RecipePage({
                 <button
                   type="button"
                   className="rb-chip-btn"
-                  onClick={() => onAddGroceryItems?.(ingredients)}
+                  onClick={handleAddIngredients}
                 >
                   + Add All to Grocery
                 </button>
                 <button
                   type="button"
                   className="rb-chip-btn"
-                  onClick={() => onToggleSave(meal.idMeal)}
+                  onClick={() => onToggleSave?.(meal.idMeal)}
                 >
-                  {isSaved ? "♥ Saved" : "♡ Save"}
+                  {isSaved ? "Saved" : "Save"}
                 </button>
               </>
             )}
