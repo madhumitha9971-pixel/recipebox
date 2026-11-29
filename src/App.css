@@ -14,35 +14,31 @@ body,
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 
-.app-shell {
-  min-height: 100vh;
-  width: 100%;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
 .theme-dark {
   --bg: #0f0d0c;
-  --surface: #181513;
-  --surface-2: #221d1a;
+  --panel: #181513;
+  --panel-2: #221d1a;
   --text: #f7f3eb;
-  --muted: #b7aea2;
-  --border: #2f2924;
+  --muted: #b8afa3;
+  --border: #2e2823;
   --accent: #e86a2c;
-  --chip-bg: #241f1b;
+  --chip: #25201c;
 }
 
 .theme-light {
   --bg: #faf7f2;
-  --surface: #ffffff;
-  --surface-2: #f4efe6;
+  --panel: #ffffff;
+  --panel-2: #f3eee4;
   --text: #1c1917;
   --muted: #5c534a;
-  --border: #e4ddd0;
+  --border: #e5ddd0;
   --accent: #d95d22;
-  --chip-bg: #f2ece1;
+  --chip: #f2ece1;
 }
 
 .app-shell {
+  width: 100%;
+  min-height: 100vh;
   background-color: var(--bg);
   color: var(--text);
 }
@@ -51,23 +47,23 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 20px;
+  padding: 14px 18px;
+  background-color: var(--panel);
   border-bottom: 1px solid var(--border);
-  background-color: var(--surface);
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 15;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: "Fraunces", Georgia, serif;
-  font-weight: 700;
-  font-size: 1.2rem;
   color: var(--text);
   text-decoration: none;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 700;
+  font-size: 1.15rem;
 }
 
 .brand-dot {
@@ -80,16 +76,16 @@ body,
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pill-badge,
 .toggle-btn {
-  border: 1px solid var(--border);
-  background-color: var(--chip-bg);
-  color: var(--text);
   padding: 6px 12px;
   border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--chip);
+  color: var(--text);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -99,61 +95,61 @@ body,
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 20px 16px 48px;
+  padding: 18px 16px 48px;
 }
 
-.hero-grid {
+.hero-panel {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 22px;
-  background-color: var(--surface);
+  gap: 20px;
+  background-color: var(--panel);
   border: 1px solid var(--border);
   border-radius: 18px;
-  padding: 20px;
-  margin-bottom: 20px;
+  padding: 18px;
+  margin-bottom: 18px;
 }
 
 @media (min-width: 820px) {
-  .hero-grid {
+  .hero-panel {
     grid-template-columns: 1.25fr 0.95fr;
     align-items: center;
-    padding: 28px;
+    padding: 26px;
   }
 }
 
 .eyebrow {
   display: inline-block;
   font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  font-weight: 700;
   color: var(--accent);
   margin-bottom: 8px;
 }
 
 .hero-title {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(1.9rem, 4.5vw, 3rem);
-  line-height: 1.1;
+  font-size: clamp(1.85rem, 4.5vw, 2.85rem);
+  line-height: 1.12;
 }
 
-.accent-text {
+.accent {
   color: var(--accent);
 }
 
 .hero-sub {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   color: var(--muted);
-  font-size: 0.96rem;
-  line-height: 1.55;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
-.meta-chips {
+.chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .chip {
@@ -161,98 +157,84 @@ body,
   font-weight: 600;
   padding: 5px 11px;
   border-radius: 999px;
-  background-color: var(--chip-bg);
+  background-color: var(--chip);
   border: 1px solid var(--border);
 }
 
-.search-bar {
+.search-form {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.input-field,
-.select-field {
-  flex: 1 1 200px;
+.input-box {
+  flex: 1 1 190px;
   min-width: 0;
-  padding: 11px 14px;
+  padding: 11px 13px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background-color: var(--surface-2);
+  background-color: var(--panel-2);
   color: var(--text);
   font-size: 0.92rem;
 }
 
-.btn-orange,
-.btn-ghost {
+.btn-accent,
+.btn-muted {
   padding: 11px 16px;
   border-radius: 10px;
-  font-weight: 600;
   font-size: 0.9rem;
+  font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
 }
 
-.btn-orange {
+.btn-accent {
   background-color: var(--accent);
   color: #ffffff;
 }
 
-.btn-ghost {
-  background-color: var(--chip-bg);
+.btn-muted {
+  background-color: var(--chip);
   color: var(--text);
   border-color: var(--border);
 }
 
-.stage-card {
+.stage-box {
   border: 1px solid var(--border);
   border-radius: 14px;
   overflow: hidden;
-  background-color: var(--surface-2);
+  background-color: var(--panel-2);
 }
 
 .stage-canvas {
   width: 100%;
-  height: 240px;
+  height: 230px;
 }
 
-.stage-footer {
+.stage-caption {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: var(--panel);
   border-top: 1px solid var(--border);
-  background-color: var(--surface);
+  font-size: 0.84rem;
 }
 
-.stage-dish-title {
-  display: block;
-  font-size: 0.95rem;
-}
-
-.stage-dish-sub {
-  margin: 2px 0 0;
-  font-size: 0.78rem;
+.stage-caption span {
   color: var(--muted);
 }
 
-.stage-thumb {
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
-  object-fit: cover;
-}
-
-.planner-card {
-  background-color: var(--surface);
+.planner-panel {
+  background-color: var(--panel);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 18px 20px;
-  margin-bottom: 24px;
+  padding: 18px;
+  margin-bottom: 22px;
 }
 
-.planner-top {
+.planner-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -261,13 +243,13 @@ body,
   margin-bottom: 14px;
 }
 
-.planner-heading {
+.planner-title {
   margin: 0;
   font-family: "Fraunces", Georgia, serif;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
 }
 
-.lang-switch {
+.lang-toggle {
   display: inline-flex;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -289,20 +271,20 @@ body,
   color: #ffffff;
 }
 
-.planner-controls {
+.planner-row {
   display: grid;
   grid-template-columns: 1fr;
   gap: 14px;
 }
 
-@media (min-width: 768px) {
-  .planner-controls {
-    grid-template-columns: 1.5fr 1fr 1fr;
+@media (min-width: 720px) {
+  .planner-row {
+    grid-template-columns: 1.6fr 1fr;
     align-items: center;
   }
 }
 
-.control-box {
+.time-control {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -311,7 +293,7 @@ body,
 }
 
 .feedback {
-  margin: 14px 0;
+  margin: 12px 0;
   color: var(--muted);
   font-size: 0.92rem;
 }
@@ -321,28 +303,28 @@ body,
   font-weight: 600;
 }
 
-.cards-grid {
+.recipe-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 18px;
   width: 100%;
 }
 
-@media (min-width: 620px) {
-  .cards-grid {
+@media (min-width: 600px) {
+  .recipe-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
-@media (min-width: 980px) {
-  .cards-grid {
+@media (min-width: 960px) {
+  .recipe-grid {
     grid-template-columns: repeat(3, 1fr);
   }
 }
 
-.meal-card {
+.recipe-card {
   width: 100%;
-  background-color: var(--surface);
+  background-color: var(--panel);
   border: 1px solid var(--border);
   border-radius: 14px;
   overflow: hidden;
@@ -351,26 +333,26 @@ body,
   cursor: pointer;
 }
 
-.meal-card.active {
+.recipe-card.selected {
   border-color: var(--accent);
 }
 
-.meal-img-wrap {
+.card-img-box {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  background-color: var(--surface-2);
+  background-color: var(--panel-2);
 }
 
-.meal-img {
+.card-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-.meal-tag,
-.save-btn {
+.card-area,
+.card-save {
   position: absolute;
   top: 10px;
   border-radius: 999px;
@@ -378,29 +360,29 @@ body,
   font-weight: 600;
 }
 
-.meal-tag {
+.card-area {
   left: 10px;
   background-color: rgba(15, 13, 12, 0.8);
   color: #f7f3eb;
   padding: 4px 10px;
 }
 
-.save-btn {
+.card-save {
   right: 10px;
-  background-color: var(--surface);
+  background-color: var(--panel);
   color: var(--text);
   border: 1px solid var(--border);
   padding: 5px 11px;
   cursor: pointer;
 }
 
-.save-btn.is-saved {
+.card-save.saved {
   background-color: var(--accent);
   color: #ffffff;
   border-color: var(--accent);
 }
 
-.meal-body {
+.card-content {
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -408,39 +390,69 @@ body,
   flex: 1;
 }
 
-.meal-meta-row {
+.card-top-meta {
   display: flex;
   justify-content: space-between;
   font-size: 0.78rem;
 }
 
-.meal-cat {
+.card-cat {
   color: var(--accent);
   font-weight: 700;
 }
 
-.meal-time {
+.card-mins {
   color: var(--muted);
 }
 
-.meal-title {
+.card-title {
   margin: 0;
   font-family: "Fraunces", Georgia, serif;
   font-size: 1.08rem;
 }
 
-.meal-ing {
+.card-ing {
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.45;
 }
 
-.meal-link {
+.card-open {
   margin-top: auto;
   padding-top: 8px;
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--accent);
   text-decoration: none;
+}
+
+.detail-card {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.detail-img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  display: block;
+}
+
+.detail-body {
+  padding: 20px;
+}
+
+.ing-list {
+  padding-left: 20px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.instructions-text {
+  line-height: 1.65;
+  color: var(--muted);
+  white-space: pre-line;
 }
