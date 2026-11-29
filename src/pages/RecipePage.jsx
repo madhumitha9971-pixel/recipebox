@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { cleanIngredients } from "../App";
-
-const LOOKUP_URL = "https://www.themealdb.com/api/json/v1/1/lookup.php?i=";
+import { cleanIngredients, fetchMealDetailsById } from "../utils/mealService";
 
 export default function RecipePage({
   savedIds,
@@ -11,44 +9,46 @@ export default function RecipePage({
 }) {
   const { id } = useParams();
   const location = useLocation();
-  const [meal, setMeal] = useState(location.state?.meal || null);
-  const [loading, setLoading] = useState(!location.state?.meal);
-  const [error, setError] = useState("");
+  const initialMeal = location.state?.meal || null;
+  const hasFullDetails = Boolean(initialMeal?.strInstructions);
+
+  const [meal, setMeal] = useState(hasFullDetails ? initialMeal : null);
+  const [loading, setLoading] = useState(!hasFullDetails);
+  const [errorMsg, setErrorMsg] = useState("");
   const [servings, setServings] = useState(2);
 
   useEffect(() => {
     let active = true;
+
     async function loadDetail() {
       setLoading(true);
-      setError("");
+      setErrorMsg("");
       try {
-        const res = await fetch(`${LOOKUP_URL}${encodeURIComponent(id)}`);
-        if (!res.ok) throw new Error("Lookup failed");
-        const data = await res.json();
+        const fullMeal = await fetchMealDetailsById(id);
         if (!active) return;
-        const found = data.meals?.[0] || null;
-        setMeal(found);
-        if (!found) {
-          setError("No recipe found for this dish.");
+        setMeal(fullMeal);
+        if (!fullMeal) {
+          setErrorMsg("No recipe found for this dish.");
         }
       } catch {
         if (!active) return;
-        setError("Could not load recipe details from TheMealDB.");
+        setErrorMsg("Could not load recipe details from TheMealDB.");
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    if (!location.state?.meal || String(location.state.meal.idMeal) !== String(id)) {
+    if (!hasFullDetails || String(initialMeal?.idMeal) !== String(id)) {
       loadDetail();
     } else {
+      setMeal(initialMeal);
       setLoading(false);
     }
 
     return () => {
       active = false;
     };
-  }, [id, location.state]);
+  }, [id, hasFullDetails, initialMeal]);
 
   const ingredients = cleanIngredients(meal);
   const isSaved = meal ? savedIds.includes(meal.idMeal) : false;
@@ -92,9 +92,9 @@ export default function RecipePage({
 
       <main className="rb-main">
         {loading && <p className="rb-alert">Loading recipe details...</p>}
-        {!loading && error && (
+        {!loading && errorMsg && (
           <div className="rb-empty-box">
-            <p>{error}</p>
+            <p>{errorMsg}</p>
             <Link to="/" className="rb-btn rb-btn-primary">
               Back to Recipes
             </Link>
@@ -120,7 +120,9 @@ export default function RecipePage({
                   <button
                     key={count}
                     type="button"
-                    className={`rb-pill ${servings === count ? "is-selected" : ""}`}
+                    className={`rb-pill ${
+                      servings === count ? "is-selected" : ""
+                    }`}
                     onClick={() => setServings(count)}
                   >
                     {count}x
@@ -132,7 +134,7 @@ export default function RecipePage({
               <ul className="rb-ing-list">
                 {ingredients.map((item) => (
                   <li key={item.id}>
-                    {item.measure ? `${item.measure} (${servings}x scale) ` : ""}
+                    {item.measure ? `${item.measure} (${servings}x) ` : ""}
                     <strong>{item.name}</strong>
                   </li>
                 ))}
