@@ -22,7 +22,6 @@ body,
   --muted: #b7aea2;
   --border: #2e2823;
   --accent: #e86a2c;
-  --accent-soft: rgba(232, 106, 44, 0.16);
   --pill: #25201c;
 }
 
@@ -34,7 +33,6 @@ body,
   --muted: #5c534a;
   --border: #e5ddd0;
   --accent: #2f5233;
-  --accent-soft: rgba(47, 82, 51, 0.12);
   --pill: #f2ece1;
 }
 
@@ -239,7 +237,7 @@ body,
 
 @media (min-width: 780px) {
   .rb-controls-grid {
-    grid-template-columns: 1.6fr 1fr 1fr;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr;
     align-items: center;
   }
 }
