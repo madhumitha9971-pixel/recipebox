@@ -32,7 +32,6 @@ function HomeView({ savedIds, onToggleSave }) {
     }
   };
 
-  // Default search on initial load
   useEffect(() => {
     loadRecipes("paneer");
   }, []);
