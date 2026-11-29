@@ -1,102 +1,149 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { cleanIngredients } from "../App";
 
 const LOOKUP_URL = "https://www.themealdb.com/api/json/v1/1/lookup.php?i=";
 
-function parseIngredients(meal) {
-  if (!meal) return [];
-  const list = [];
-  for (let i = 1; i <= 20; i++) {
-    const ing = meal[`strIngredient${i}`]?.trim();
-    const measure = meal[`strMeasure${i}`]?.trim();
-    if (ing) {
-      list.push(measure ? `${measure} ${ing}` : ing);
-    }
-  }
-  return list;
-}
-
-export default function RecipePage({ savedIds, onToggleSave }) {
+export default function RecipePage({
+  savedIds,
+  onToggleSave,
+  onAddGroceryItems,
+}) {
   const { id } = useParams();
   const location = useLocation();
   const [meal, setMeal] = useState(location.state?.meal || null);
   const [loading, setLoading] = useState(!location.state?.meal);
+  const [error, setError] = useState("");
+  const [servings, setServings] = useState(2);
 
   useEffect(() => {
-    if (meal && String(meal.idMeal) === String(id)) return;
     let active = true;
-
-    async function loadMeal() {
+    async function loadDetail() {
       setLoading(true);
+      setError("");
       try {
         const res = await fetch(`${LOOKUP_URL}${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error("Lookup failed");
         const data = await res.json();
-        if (active) {
-          setMeal(data.meals?.[0] || null);
+        if (!active) return;
+        const found = data.meals?.[0] || null;
+        setMeal(found);
+        if (!found) {
+          setError("No recipe found for this dish.");
         }
       } catch {
-        if (active) setMeal(null);
+        if (!active) return;
+        setError("Could not load recipe details from TheMealDB.");
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    loadMeal();
+    if (!location.state?.meal || String(location.state.meal.idMeal) !== String(id)) {
+      loadDetail();
+    } else {
+      setLoading(false);
+    }
+
     return () => {
       active = false;
     };
-  }, [id, meal]);
+  }, [id, location.state]);
 
+  const ingredients = cleanIngredients(meal);
   const isSaved = meal ? savedIds.includes(meal.idMeal) : false;
-  const ingredients = parseIngredients(meal);
+
+  const steps = (meal?.strInstructions || "")
+    .split(/\r?\n|\.\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 6);
 
   return (
-    <div className="app-shell theme-dark">
-      <header className="navbar">
-        <Link to="/" className="brand">
-          <span className="brand-dot" />
-          <span>← Back to RecipeBox</span>
-        </Link>
-        {meal && (
-          <button
-            type="button"
-            className="toggle-btn"
-            onClick={() => onToggleSave(meal.idMeal)}
-          >
-            {isSaved ? "♥ Saved" : "♡ Save Recipe"}
-          </button>
-        )}
+    <div className="rb-shell mode-dark">
+      <header className="rb-header">
+        <div className="rb-header-inner">
+          <Link to="/" className="rb-brand">
+            <span className="rb-brand-mark" />
+            <span>← RecipeBox</span>
+          </Link>
+
+          <div className="rb-header-actions">
+            {meal && (
+              <>
+                <button
+                  type="button"
+                  className="rb-chip-btn"
+                  onClick={() => onAddGroceryItems?.(ingredients)}
+                >
+                  + Add All to Grocery
+                </button>
+                <button
+                  type="button"
+                  className="rb-chip-btn"
+                  onClick={() => onToggleSave(meal.idMeal)}
+                >
+                  {isSaved ? "♥ Saved" : "♡ Save"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       </header>
 
-      <main className="main-wrap">
-        {loading && <p className="feedback">Loading recipe details...</p>}
-        {!loading && !meal && (
-          <p className="feedback">
-            Recipe not found. <Link to="/">Go back home</Link>
-          </p>
+      <main className="rb-main">
+        {loading && <p className="rb-alert">Loading recipe details...</p>}
+        {!loading && error && (
+          <div className="rb-empty-box">
+            <p>{error}</p>
+            <Link to="/" className="rb-btn rb-btn-primary">
+              Back to Recipes
+            </Link>
+          </div>
         )}
+
         {!loading && meal && (
-          <article className="detail-card">
+          <article className="rb-detail">
             <img
               src={meal.strMealThumb}
               alt={meal.strMeal}
-              className="detail-img"
+              className="rb-detail-hero"
             />
-            <div className="detail-body">
-              <span className="eyebrow">
-                {meal.strArea || "Kitchen"} • {meal.strCategory || "Dish"}
+            <div className="rb-detail-content">
+              <span className="rb-eyebrow">
+                {meal.strArea || "Global"} • {meal.strCategory || "Recipe"}
               </span>
-              <h1 className="hero-title">{meal.strMeal}</h1>
+              <h1 className="rb-title">{meal.strMeal}</h1>
 
-              <h2>Ingredients</h2>
-              <ul className="ing-list">
-                {ingredients.map((item, index) => (
-                  <li key={`${item}-${index}`}>{item}</li>
+              <div className="rb-servings-bar">
+                <span>Servings:</span>
+                {[1, 2, 4].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    className={`rb-pill ${servings === count ? "is-selected" : ""}`}
+                    onClick={() => setServings(count)}
+                  >
+                    {count}x
+                  </button>
+                ))}
+              </div>
+
+              <h2>Ingredients ({ingredients.length})</h2>
+              <ul className="rb-ing-list">
+                {ingredients.map((item) => (
+                  <li key={item.id}>
+                    {item.measure ? `${item.measure} (${servings}x scale) ` : ""}
+                    <strong>{item.name}</strong>
+                  </li>
                 ))}
               </ul>
 
-              <h2>Cooking Instructions</h2>
-              <p className="instructions-text">{meal.strInstructions}</p>
+              <h2>Step-by-Step Instructions</h2>
+              <ol className="rb-steps-list">
+                {steps.map((step, idx) => (
+                  <li key={`${meal.idMeal}-step-${idx}`}>{step}</li>
+                ))}
+              </ol>
             </div>
           </article>
         )}
