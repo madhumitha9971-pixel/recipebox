@@ -21,7 +21,9 @@ export function normalizeIngredientName(raw = "") {
     .trim();
 
   for (const group of SYNONYM_GROUPS) {
-    if (group.some((variant) => cleaned === variant || cleaned.includes(variant))) {
+    if (
+      group.some((variant) => cleaned === variant || cleaned.includes(variant))
+    ) {
       return group[0];
     }
   }
@@ -147,7 +149,6 @@ export async function fetchDiscoveryRecipes({
   const cleanSearch = searchQuery.trim();
   const lowerSearch = cleanSearch.toLowerCase();
 
-  // Search by dish name or ingredient across curated Indian + TheMealDB
   if (cleanSearch) {
     const localMatches = CURATED_INDIAN_RECIPES.filter((meal) => {
       const inTitle = meal.strMeal.toLowerCase().includes(lowerSearch);
@@ -177,9 +178,7 @@ export async function fetchDiscoveryRecipes({
 
   if (collection === "Indian & Regional") {
     const res = await fetch(`${API_BASE}/filter.php?a=Indian`);
-    const apiIndian = res.ok
-      ? (await res.json()).meals || []
-      : [];
+    const apiIndian = res.ok ? (await res.json()).meals || [] : [];
 
     const merged = new Map();
     for (const item of [...CURATED_INDIAN_RECIPES, ...apiIndian]) {
@@ -189,13 +188,11 @@ export async function fetchDiscoveryRecipes({
   }
 
   if (collection === "Vegetarian") {
-    const [vegRes, curVeg] = await Promise.all([
-      fetch(`${API_BASE}/filter.php?c=Vegetarian`).then((r) => r.json()),
-      Promise.resolve(
-        CURATED_INDIAN_RECIPES.filter((m) => m.diet === "Veg")
-      ),
-    ]);
-    const apiVeg = Array.isArray(vegRes.meals) ? vegRes.meals : [];
+    const vegRes = await fetch(`${API_BASE}/filter.php?c=Vegetarian`);
+    const vegData = vegRes.ok ? await vegRes.json() : { meals: [] };
+    const apiVeg = Array.isArray(vegData.meals) ? vegData.meals : [];
+    const curVeg = CURATED_INDIAN_RECIPES.filter((m) => m.diet === "Veg");
+
     const merged = new Map();
     for (const item of [...curVeg, ...apiVeg]) {
       merged.set(item.idMeal, item);
@@ -204,13 +201,13 @@ export async function fetchDiscoveryRecipes({
   }
 
   if (collection === "Breakfast") {
-    const [brkRes, curBrk] = await Promise.all([
-      fetch(`${API_BASE}/filter.php?c=Breakfast`).then((r) => r.json()),
-      Promise.resolve(
-        CURATED_INDIAN_RECIPES.filter((m) => m.strCategory === "Breakfast")
-      ),
-    ]);
-    const apiBrk = Array.isArray(brkRes.meals) ? brkRes.meals : [];
+    const brkRes = await fetch(`${API_BASE}/filter.php?c=Breakfast`);
+    const brkData = brkRes.ok ? await brkRes.json() : { meals: [] };
+    const apiBrk = Array.isArray(brkData.meals) ? brkData.meals : [];
+    const curBrk = CURATED_INDIAN_RECIPES.filter(
+      (m) => m.strCategory === "Breakfast"
+    );
+
     const merged = new Map();
     for (const item of [...curBrk, ...apiBrk]) {
       merged.set(item.idMeal, item);
@@ -226,13 +223,13 @@ export async function fetchDiscoveryRecipes({
   }
 
   if (collection === "Desserts") {
-    const [desRes, curDes] = await Promise.all([
-      fetch(`${API_BASE}/filter.php?c=Dessert`).then((r) => r.json()),
-      Promise.resolve(
-        CURATED_INDIAN_RECIPES.filter((m) => m.strCategory === "Desserts")
-      ),
-    ]);
-    const apiDes = Array.isArray(desRes.meals) ? desRes.meals : [];
+    const desRes = await fetch(`${API_BASE}/filter.php?c=Dessert`);
+    const desData = desRes.ok ? await desRes.json() : { meals: [] };
+    const apiDes = Array.isArray(desData.meals) ? desData.meals : [];
+    const curDes = CURATED_INDIAN_RECIPES.filter(
+      (m) => m.strCategory === "Desserts"
+    );
+
     const merged = new Map();
     for (const item of [...curDes, ...apiDes]) {
       merged.set(item.idMeal, item);
@@ -240,16 +237,18 @@ export async function fetchDiscoveryRecipes({
     return Array.from(merged.values());
   }
 
-  // Default "All": balanced mix of Indian/South Indian + global categories
   const [seaRes, pastaRes] = await Promise.all([
-    fetch(`${API_BASE}/filter.php?c=Seafood`).then((r) => r.json()),
-    fetch(`${API_BASE}/filter.php?c=Pasta`).then((r) => r.json()),
+    fetch(`${API_BASE}/filter.php?c=Seafood`),
+    fetch(`${API_BASE}/filter.php?c=Pasta`),
   ]);
+
+  const seaData = seaRes.ok ? await seaRes.json() : { meals: [] };
+  const pastaData = pastaRes.ok ? await pastaRes.json() : { meals: [] };
 
   const combined = [
     ...CURATED_INDIAN_RECIPES,
-    ...(Array.isArray(seaRes.meals) ? seaRes.meals.slice(0, 4) : []),
-    ...(Array.isArray(pastaRes.meals) ? pastaRes.meals.slice(0, 4) : []),
+    ...(Array.isArray(seaData.meals) ? seaData.meals.slice(0, 4) : []),
+    ...(Array.isArray(pastaData.meals) ? pastaData.meals.slice(0, 4) : []),
   ];
 
   const unique = new Map();
