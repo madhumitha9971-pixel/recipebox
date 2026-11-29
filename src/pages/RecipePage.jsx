@@ -6,66 +6,48 @@ export default function RecipePage({
   savedIds = [],
   onToggleSave,
   onAddGroceryItems,
-  onAddGrocery,
 }) {
   const { id } = useParams();
   const location = useLocation();
-  const initialMeal = location.state?.meal || null;
-  const hasFullDetails = Boolean(initialMeal?.strInstructions);
+  const stateMeal = location.state?.meal || null;
+  const hasDetails = Boolean(stateMeal?.strInstructions);
 
-  const [meal, setMeal] = useState(hasFullDetails ? initialMeal : null);
-  const [loading, setLoading] = useState(!hasFullDetails);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [servings, setServings] = useState(2);
+  const [meal, setMeal] = useState(hasDetails ? stateMeal : null);
+  const [loading, setLoading] = useState(!hasDetails);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-
-    async function loadDetail() {
+    async function load() {
       setLoading(true);
-      setErrorMsg("");
+      setError("");
       try {
-        const fullMeal = await fetchMealDetailsById(id);
+        const data = await fetchMealDetailsById(id);
         if (!active) return;
-        setMeal(fullMeal);
-        if (!fullMeal) {
-          setErrorMsg("No recipe found for this dish.");
-        }
+        setMeal(data);
+        if (!data) setError("Recipe not found.");
       } catch {
         if (!active) return;
-        setErrorMsg("Could not load recipe details from TheMealDB.");
+        setError("Failed to load recipe.");
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    if (!hasFullDetails || String(initialMeal?.idMeal) !== String(id)) {
-      loadDetail();
+    if (!hasDetails || String(stateMeal?.idMeal) !== String(id)) {
+      load();
     } else {
-      setMeal(initialMeal);
+      setMeal(stateMeal);
       setLoading(false);
     }
 
     return () => {
       active = false;
     };
-  }, [id, hasFullDetails, initialMeal]);
+  }, [id, hasDetails, stateMeal]);
 
   const ingredients = cleanIngredients(meal);
   const isSaved = meal ? savedIds.includes(meal.idMeal) : false;
-
-  const steps = (meal?.strInstructions || "")
-    .split(/\r?\n|\.\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 6);
-
-  function handleAddIngredients() {
-    if (typeof onAddGroceryItems === "function") {
-      onAddGroceryItems(ingredients);
-    } else if (typeof onAddGrocery === "function") {
-      onAddGrocery(ingredients);
-    }
-  }
 
   return (
     <div className="rb-shell mode-dark">
@@ -76,40 +58,37 @@ export default function RecipePage({
             <span>RecipeBox</span>
           </Link>
 
-          <div className="rb-header-actions">
-            {meal && (
-              <>
-                <button
-                  type="button"
-                  className="rb-chip-btn"
-                  onClick={handleAddIngredients}
-                >
-                  + Add All to Grocery
-                </button>
-                <button
-                  type="button"
-                  className="rb-chip-btn"
-                  onClick={() => onToggleSave?.(meal.idMeal)}
-                >
-                  {isSaved ? "Saved" : "Save"}
-                </button>
-              </>
-            )}
-          </div>
+          {meal && (
+            <div className="rb-header-actions">
+              <button
+                type="button"
+                className="rb-chip-btn"
+                onClick={() => onAddGroceryItems?.(ingredients)}
+              >
+                + Grocery
+              </button>
+              <button
+                type="button"
+                className="rb-chip-btn"
+                onClick={() => onToggleSave?.(meal.idMeal)}
+              >
+                {isSaved ? "Saved" : "Save"}
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
       <main className="rb-main">
-        {loading && <p className="rb-alert">Loading recipe details...</p>}
-        {!loading && errorMsg && (
+        {loading && <p className="rb-alert">Loading recipe...</p>}
+        {!loading && error && (
           <div className="rb-empty-box">
-            <p>{errorMsg}</p>
+            <p>{error}</p>
             <Link to="/" className="rb-btn rb-btn-primary">
-              Back to Recipes
+              Back Home
             </Link>
           </div>
         )}
-
         {!loading && meal && (
           <article className="rb-detail">
             <img
@@ -118,43 +97,15 @@ export default function RecipePage({
               className="rb-detail-hero"
             />
             <div className="rb-detail-content">
-              <span className="rb-eyebrow">
-                {meal.strArea || "Global"} • {meal.strCategory || "Recipe"}
-              </span>
               <h1 className="rb-title">{meal.strMeal}</h1>
-
-              <div className="rb-servings-bar">
-                <span>Servings:</span>
-                {[1, 2, 4].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    className={`rb-pill ${
-                      servings === count ? "is-selected" : ""
-                    }`}
-                    onClick={() => setServings(count)}
-                  >
-                    {count}x
-                  </button>
-                ))}
-              </div>
-
-              <h2>Ingredients ({ingredients.length})</h2>
+              <h2>Ingredients</h2>
               <ul className="rb-ing-list">
                 {ingredients.map((item) => (
-                  <li key={item.id}>
-                    {item.measure ? `${item.measure} (${servings}x) ` : ""}
-                    <strong>{item.name}</strong>
-                  </li>
+                  <li key={item.id}>{item.label}</li>
                 ))}
               </ul>
-
-              <h2>Step-by-Step Instructions</h2>
-              <ol className="rb-steps-list">
-                {steps.map((step, idx) => (
-                  <li key={`${meal.idMeal}-step-${idx}`}>{step}</li>
-                ))}
-              </ol>
+              <h2>Instructions</h2>
+              <p className="instructions-text">{meal.strInstructions}</p>
             </div>
           </article>
         )}
