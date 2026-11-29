@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 
 export default function RecipeCard({ meal, isSaved, onToggleSave }) {
+  if (!meal) return null;
+
   return (
     <article className="recipe-card">
       <div className="card-top">
