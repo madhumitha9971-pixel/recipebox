@@ -110,37 +110,4 @@ export const CURATED_INDIAN_RECIPES = [
       { name: "Garlic", measure: "3 cloves" },
     ],
   },
-  {
-    idMeal: "rb-ind-107",
-    strMeal: "Crispy Onion & Spinach Pakoda",
-    strCategory: "Snacks",
-    strArea: "Indian",
-    diet: "Veg",
-    strMealThumb:
-      "https://www.themealdb.com/images/media/meals/ustsqw1468250014.jpg",
-    strInstructions:
-      "Mix sliced onion, chopped spinach, green chilli, and spices with a little water.\nFry spoonfuls in hot oil until crisp.",
-    ingredients: [
-      { name: "Onion", measure: "2 large" },
-      { name: "Spinach", measure: "1 cup" },
-      { name: "Green Chilli", measure: "2" },
-      { name: "Oil", measure: "for frying" },
-    ],
-  },
-  {
-    idMeal: "rb-ind-108",
-    strMeal: "Creamy Semiya Payasam",
-    strCategory: "Desserts",
-    strArea: "South Indian",
-    diet: "Veg",
-    strMealThumb:
-      "https://www.themealdb.com/images/media/meals/adxcbq1619787919.jpg",
-    strInstructions:
-      "Roast vermicelli in ghee, simmer with milk until tender, and sweeten with sugar and cardamom.",
-    ingredients: [
-      { name: "Milk", measure: "3 cups" },
-      { name: "Sugar", measure: "1/2 cup" },
-      { name: "Ghee", measure: "2 tbsp" },
-    ],
-  },
 ];
