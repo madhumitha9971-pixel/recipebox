@@ -1,153 +1,119 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-export default function DishStage3D({ imageUrl, title, ingredientCount = 5 }) {
-  const containerRef = useRef(null);
-  const [spinning, setSpinning] = useState(true);
-  const spinningRef = useRef(true);
+export default function DishStage3D({ activeDish }) {
+  const mountRef = useRef(null);
 
   useEffect(() => {
-    spinningRef.current = spinning;
-  }, [spinning]);
+    const container = mountRef.current;
+    if (!container) return;
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const width = el.clientWidth || 320;
-    const height = 270;
+    const width = container.clientWidth || 320;
+    const height = container.clientHeight || 260;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#f4f0e6");
+    scene.background = new THREE.Color("#f6f2ea");
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 3.0, 4.2);
-    camera.lookAt(0, 0, 0);
+    camera.position.set(0, 2.2, 4.6);
+    camera.lookAt(0, 0.2, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    el.innerHTML = "";
-    el.appendChild(renderer.domElement);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.innerHTML = "";
+    container.appendChild(renderer.domElement);
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.1);
     scene.add(ambientLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.3);
-    dirLight.position.set(4, 7, 4);
+    const dirLight = new THREE.DirectionalLight(0xfff4e0, 1.5);
+    dirLight.position.set(3, 5, 4);
     scene.add(dirLight);
 
-    const plateGroup = new THREE.Group();
-    scene.add(plateGroup);
+    const dishGroup = new THREE.Group();
 
-    const baseGeo = new THREE.CylinderGeometry(1.8, 1.4, 0.18, 48);
-    const baseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    plateGroup.add(baseMesh);
+    const plateGeo = new THREE.CylinderGeometry(1.55, 1.15, 0.18, 36);
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.25,
+      metalness: 0.05,
+    });
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.position.y = -0.15;
+    dishGroup.add(plate);
 
-    const trimGeo = new THREE.TorusGeometry(1.78, 0.04, 16, 64);
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x2d4a3e, roughness: 0.35 });
-    const trimMesh = new THREE.Mesh(trimGeo, trimMat);
-    trimMesh.rotation.x = Math.PI / 2;
-    trimMesh.position.y = 0.08;
-    plateGroup.add(trimMesh);
+    const foodGeo = new THREE.SphereGeometry(
+      1.05,
+      32,
+      20,
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI * 0.52
+    );
+    const foodMat = new THREE.MeshStandardMaterial({
+      color: 0xd96b27,
+      roughness: 0.45,
+      metalness: 0.05,
+    });
+    const foodDome = new THREE.Mesh(foodGeo, foodMat);
+    foodDome.scale.set(1, 0.55, 1);
+    foodDome.position.y = -0.05;
+    dishGroup.add(foodDome);
 
-    const dishGeo = new THREE.CylinderGeometry(1.45, 1.45, 0.05, 48);
-    const dishMat = new THREE.MeshStandardMaterial({ color: 0xc85a32, roughness: 0.5 });
-    const dishMesh = new THREE.Mesh(dishGeo, dishMat);
-    dishMesh.position.y = 0.11;
-    plateGroup.add(dishMesh);
+    const garnishGeo = new THREE.TorusGeometry(0.45, 0.07, 12, 28);
+    garnishGeo.rotateX(Math.PI / 2);
+    const garnishMat = new THREE.MeshStandardMaterial({
+      color: 0x3f6b3a,
+      roughness: 0.4,
+    });
+    const garnish = new THREE.Mesh(garnishGeo, garnishMat);
+    garnish.position.y = 0.42;
+    dishGroup.add(garnish);
 
-    if (imageUrl) {
-      const loader = new THREE.TextureLoader();
-      loader.setCrossOrigin("anonymous");
-      loader.load(imageUrl, (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        dishMesh.material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
-        dishMesh.material.needsUpdate = true;
-      });
-    }
+    scene.add(dishGroup);
 
-    const orbitGroup = new THREE.Group();
-    const totalOrbs = Math.min(Math.max(ingredientCount, 3), 10);
-    const orbGeo = new THREE.SphereGeometry(0.08, 16, 16);
-    for (let i = 0; i < totalOrbs; i++) {
-      const angle = (i / totalOrbs) * Math.PI * 2;
-      const orbMat = new THREE.MeshStandardMaterial({
-        color: i % 2 === 0 ? 0x2d4a3e : 0xc85a32,
-        roughness: 0.35,
-      });
-      const orb = new THREE.Mesh(orbGeo, orbMat);
-      orb.position.set(Math.cos(angle) * 2.2, 0.3, Math.sin(angle) * 2.2);
-      orbitGroup.add(orb);
-    }
-    scene.add(orbitGroup);
-
-    let dragging = false;
-    let lastX = 0;
-
-    const getX = (e) => e.clientX ?? e.touches?.[0]?.clientX ?? 0;
-
-    const onDown = (e) => {
-      dragging = true;
-      lastX = getX(e);
-    };
-    const onMove = (e) => {
-      if (!dragging) return;
-      const x = getX(e);
-      const dx = (x - lastX) * 0.012;
-      plateGroup.rotation.y += dx;
-      orbitGroup.rotation.y -= dx * 0.6;
-      lastX = x;
-    };
-    const onUp = () => {
-      dragging = false;
-    };
-
-    const canvas = renderer.domElement;
-    canvas.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-
-    let animId;
-    const tick = () => {
-      animId = requestAnimationFrame(tick);
-      if (spinningRef.current && !dragging) {
-        plateGroup.rotation.y += 0.006;
-        orbitGroup.rotation.y -= 0.009;
-      }
-      renderer.render(scene, camera);
-    };
-    tick();
-
-    const onResize = () => {
-      if (!el) return;
-      const w = el.clientWidth || 320;
-      camera.aspect = w / height;
+    function handleResize() {
+      if (!container) return;
+      const nextW = container.clientWidth || 320;
+      const nextH = container.clientHeight || 260;
+      camera.aspect = nextW / nextH;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, height);
-    };
-    window.addEventListener("resize", onResize);
+      renderer.setSize(nextW, nextH);
+    }
+
+    window.addEventListener("resize", handleResize);
+
+    let frameId = 0;
+    function animate() {
+      frameId = requestAnimationFrame(animate);
+      dishGroup.rotation.y += 0.01;
+      garnish.rotation.y -= 0.015;
+      renderer.render(scene, camera);
+    }
+    animate();
 
     return () => {
-      cancelAnimationFrame(animId);
-      canvas.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("resize", handleResize);
+      plateGeo.dispose();
+      plateMat.dispose();
+      foodGeo.dispose();
+      foodMat.dispose();
+      garnishGeo.dispose();
+      garnishMat.dispose();
       renderer.dispose();
     };
-  }, [imageUrl, ingredientCount]);
+  }, []);
 
   return (
-    <div className="stage-box">
-      <div className="stage-bar">
-        <span>3D Dish View · Drag left/right</span>
-        <button type="button" onClick={() => setSpinning((prev) => !prev)}>
-          {spinning ? "Pause" : "Spin"}
-        </button>
+    <div className="dish-stage-wrapper">
+      <div ref={mountRef} className="dish-stage-canvas" />
+      <div className="dish-stage-caption">
+        <span>3D Dish Preview</span>
+        <strong>{activeDish?.strMeal || "Featured Dish"}</strong>
       </div>
-      <div ref={containerRef} className="stage-canvas" aria-label={`3D view of ${title}`} />
     </div>
   );
 }
