@@ -26,12 +26,16 @@ export default function RecipePage({
         const data = await fetchMealDetailsById(id);
         if (!active) return;
         setMeal(data);
-        if (!data) setError("Recipe not found.");
+        if (!data) {
+          setError("Recipe not found.");
+        }
       } catch {
         if (!active) return;
-        setError("Failed to load recipe details.");
+        setError("Could not load recipe details.");
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -82,6 +86,7 @@ export default function RecipePage({
 
       <main className="rb-main">
         {loading && <p className="rb-alert">Loading recipe...</p>}
+
         {!loading && error && (
           <div className="rb-empty-box">
             <p>{error}</p>
@@ -90,6 +95,7 @@ export default function RecipePage({
             </Link>
           </div>
         )}
+
         {!loading && meal && (
           <article className="rb-detail">
             <img
