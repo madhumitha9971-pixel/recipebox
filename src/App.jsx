@@ -2,86 +2,87 @@ import { useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import DishStage3D from "./components/DishStage3D";
 import RecipePage from "./pages/RecipePage";
+import {
+  cleanIngredients,
+  fetchMealsByQueryOrFilter,
+  fetchSurpriseMeal,
+} from "./utils/mealService";
 import "./App.css";
 
-const SEARCH_URL = "https://www.themealdb.com/api/json/v1/1/search.php?s=";
-const RANDOM_URL = "https://www.themealdb.com/api/json/v1/1/random.php";
-const STARTER_QUERIES = ["chicken", "paneer", "pasta", "cake"];
+const CATEGORIES = [
+  "All recipes",
+  "Vegetarian",
+  "Vegan",
+  "Chicken",
+  "Seafood",
+  "Breakfast",
+  "Desserts",
+  "Pasta",
+];
 
-const UI_TEXT = {
+const CUISINES = ["All", "Indian", "Italian", "Mexican", "Chinese", "Japanese"];
+
+const LABELS = {
   en: {
     eyebrow: "RECIPEBOX • SMART KITCHEN PLATFORM",
     titleStart: "Cook Smarter From ",
     titleAccent: "Your Kitchen",
     subtitle:
-      "Search real recipes from TheMealDB, match fridge ingredients, filter by category or diet, save favourites, and open full cooking guides.",
-    searchPlaceholder: "Search dishes (e.g., paneer, chicken, pasta)...",
+      "Search real recipes from TheMealDB, filter by category or cuisine, match fridge ingredients, save favourites, and open full guides.",
+    searchPlaceholder: "Search dishes (e.g., paneer, pasta, dosa)...",
     search: "Search",
     surprise: "Surprise me",
-    fridgePlaceholder: "Fridge ingredients (comma-separated: paneer, garlic, tomato)...",
+    fridgePlaceholder:
+      "Fridge ingredients (comma-separated: paneer, garlic, tomato)...",
     maxTime: "Max time",
+    cuisine: "Cuisine",
     sortBy: "Sort",
     favouritesOnly: "Favourites only",
-    shoppingList: "Grocery List",
-    clearFilters: "Reset filters",
-    noResults: "No recipes found matching your current search or filters.",
+    groceryList: "Grocery List",
+    reset: "Reset filters",
+    noResults: "No recipes found for your current search or filters.",
     viewRecipe: "Open Recipe Guide →",
-    missingPrefix: "Missing:",
-    addMissing: "+ Add missing to list",
-    matchedLabel: "fridge match",
+    missing: "Missing:",
+    addMissing: "+ Add missing",
+    matched: "fridge match",
   },
   ta: {
     eyebrow: "ரெசிபிபாக்ஸ் • ஸ்மார்ட் சமையலறை",
     titleStart: "உங்கள் சமையலறையிலிருந்தே ",
     titleAccent: "சிறப்பாகச் சமையுங்கள்",
     subtitle:
-      "TheMealDB சமையல் குறிப்புகளைத் தேடுங்கள், பொருட்களைப் பொருத்துங்கள், பிடித்தவற்றைச் சேமியுங்கள், மற்றும் முழு செய்முறையைப் பாருங்கள்.",
-    searchPlaceholder: "உணவைத் தேடுங்கள் (எ.கா. paneer, chicken, pasta)...",
+      "TheMealDB சமையல் குறிப்புகளைத் தேடுங்கள், வகை அல்லது நாட்டு உணவாக வடிகட்டுங்கள், பொருட்களைப் பொருத்துங்கள்.",
+    searchPlaceholder: "உணவைத் தேடுங்கள் (எ.கா. paneer, pasta, dosa)...",
     search: "தேடு",
     surprise: "ஆச்சரியம்",
-    fridgePlaceholder: "உங்களிடம் உள்ள பொருட்கள் (எ.கா. paneer, garlic, tomato)...",
+    fridgePlaceholder:
+      "உங்களிடம் உள்ள பொருட்கள் (எ.கா. paneer, garlic, tomato)...",
     maxTime: "அதிகபட்ச நேரம்",
+    cuisine: "நாடு / வகை",
     sortBy: "வரிசை",
     favouritesOnly: "பிடித்தவை மட்டும்",
-    shoppingList: "மளிகை பட்டியல்",
-    clearFilters: "வடிப்பான்களை நீக்கு",
+    groceryList: "மளிகை பட்டியல்",
+    reset: "வடிப்பான்களை நீக்கு",
     noResults: "உங்கள் தேடல் அல்லது வடிப்பான்களுக்கு ஏற்ற உணவுகள் இல்லை.",
     viewRecipe: "முழு செய்முறை →",
-    missingPrefix: "குறைவானவை:",
+    missing: "குறைவானவை:",
     addMissing: "+ பட்டியலில் சேர்",
-    matchedLabel: "பொருத்தம்",
+    matched: "பொருத்தம்",
   },
 };
 
-export function cleanIngredients(meal) {
-  if (!meal) return [];
-  const items = [];
-  for (let i = 1; i <= 20; i += 1) {
-    const ingredient = meal[`strIngredient${i}`]?.trim();
-    const measure = meal[`strMeasure${i}`]?.trim();
-    if (ingredient) {
-      items.push({
-        id: `${meal.idMeal}-ing-${i}`,
-        name: ingredient,
-        measure: measure || "",
-        label: measure ? `${measure} ${ingredient}` : ingredient,
-      });
-    }
-  }
-  return items;
+function estimateMinutes(meal, ingCount, index) {
+  const len = (meal.strInstructions || "").length;
+  const raw = 15 + ((ingCount * 3 + index * 4 + Math.floor(len / 180)) % 45);
+  return Math.min(75, Math.max(15, raw));
 }
 
-function estimatePrepMinutes(meal, ingredientCount, seedIndex = 0) {
-  const instructionsLen = (meal.strInstructions || "").length;
-  const base = 15 + ((ingredientCount * 3 + seedIndex * 4 + Math.floor(instructionsLen / 180)) % 45);
-  return Math.min(75, Math.max(15, base));
-}
-
-function inferDiet(meal, ingredients) {
-  const text = `${meal.strMeal || ""} ${meal.strCategory || ""} ${ingredients
+function detectDiet(meal, ingredients) {
+  const combined = `${meal.strMeal || ""} ${meal.strCategory || ""} ${ingredients
     .map((i) => i.name)
     .join(" ")}`.toLowerCase();
-  const nonVegKeywords = [
+
+  const nonVegWords = [
     "chicken",
     "beef",
     "pork",
@@ -96,34 +97,11 @@ function inferDiet(meal, ingredients) {
     "turkey",
     "duck",
   ];
-  const isNonVeg = nonVegKeywords.some((word) => text.includes(word));
-  return isNonVeg ? "Non-Veg" : "Veg";
+
+  return nonVegWords.some((w) => combined.includes(w)) ? "Non-Veg" : "Veg";
 }
 
-async function fetchMealsFromTerms(terms) {
-  const responses = await Promise.all(
-    terms.map(async (term) => {
-      const res = await fetch(`${SEARCH_URL}${encodeURIComponent(term.trim())}`);
-      if (!res.ok) {
-        throw new Error("Network error while fetching recipes");
-      }
-      const data = await res.json();
-      return Array.isArray(data.meals) ? data.meals : [];
-    })
-  );
-
-  const uniqueMap = new Map();
-  for (const list of responses) {
-    for (const meal of list) {
-      if (meal?.idMeal) {
-        uniqueMap.set(meal.idMeal, meal);
-      }
-    }
-  }
-  return Array.from(uniqueMap.values());
-}
-
-function HomeDashboard({
+function HomeScreen({
   savedIds,
   onToggleSave,
   groceryItems,
@@ -133,147 +111,170 @@ function HomeDashboard({
 }) {
   const [theme, setTheme] = useState("dark");
   const [lang, setLang] = useState("en");
-  const [searchText, setSearchText] = useState("");
-  const [fridgeText, setFridgeText] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [selectedDiet, setSelectedDiet] = useState("All");
+  const [searchInput, setSearchInput] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All recipes");
+  const [activeCuisine, setActiveCuisine] = useState("All");
+  const [activeDiet, setActiveDiet] = useState("All");
+  const [fridgeInput, setFridgeInput] = useState("");
   const [maxMinutes, setMaxMinutes] = useState(75);
   const [sortBy, setSortBy] = useState("match");
   const [onlyFavourites, setOnlyFavourites] = useState(false);
-  const [showGroceryDrawer, setShowGroceryDrawer] = useState(false);
+  const [groceryOpen, setGroceryOpen] = useState(false);
 
   const [meals, setMeals] = useState([]);
-  const [activeMeal, setActiveMeal] = useState(null);
+  const [selectedMeal, setSelectedMeal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const t = UI_TEXT[lang] || UI_TEXT.en;
+  const t = LABELS[lang] || LABELS.en;
 
   useEffect(() => {
-    let mounted = true;
-    async function loadStarter() {
+    let active = true;
+
+    async function runQuery() {
       setLoading(true);
       setErrorMsg("");
       try {
-        const list = await fetchMealsFromTerms(STARTER_QUERIES);
-        if (!mounted) return;
+        const list = await fetchMealsByQueryOrFilter({
+          query: searchInput,
+          category: activeCategory,
+          area: activeCuisine,
+        });
+        if (!active) return;
         setMeals(list);
-        setActiveMeal(list[0] || null);
+        setSelectedMeal((prev) => {
+          if (prev && list.some((item) => item.idMeal === prev.idMeal)) {
+            return prev;
+          }
+          return list[0] || null;
+        });
       } catch {
-        if (!mounted) return;
+        if (!active) return;
         setErrorMsg("Unable to load recipes from TheMealDB right now.");
         setMeals([]);
-        setActiveMeal(null);
+        setSelectedMeal(null);
       } finally {
-        if (mounted) setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    loadStarter();
+
+    runQuery();
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, []);
+  }, [activeCategory, activeCuisine]);
 
   async function handleSearchSubmit(e) {
     e.preventDefault();
-    const trimmed = searchText.trim();
     setLoading(true);
     setErrorMsg("");
     try {
-      const list = await fetchMealsFromTerms(
-        trimmed ? [trimmed] : STARTER_QUERIES
-      );
+      const list = await fetchMealsByQueryOrFilter({
+        query: searchInput,
+        category: searchInput.trim() ? "All recipes" : activeCategory,
+        area: searchInput.trim() ? "All" : activeCuisine,
+      });
       setMeals(list);
-      setActiveMeal(list[0] || null);
+      setSelectedMeal(list[0] || null);
     } catch {
-      setErrorMsg("Could not complete recipe search. Check your connection.");
+      setErrorMsg("Could not search recipes right now.");
       setMeals([]);
-      setActiveMeal(null);
+      setSelectedMeal(null);
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleSurpriseMe() {
+  async function handleSurprise() {
     setLoading(true);
     setErrorMsg("");
     try {
-      const res = await fetch(RANDOM_URL);
-      if (!res.ok) throw new Error("Random fetch failed");
-      const data = await res.json();
-      const randomDish = data.meals?.[0] || null;
-      if (randomDish) {
-        setSearchText(randomDish.strMeal);
-        setMeals([randomDish]);
-        setActiveMeal(randomDish);
+      const dish = await fetchSurpriseMeal();
+      if (dish) {
+        setSearchInput(dish.strMeal);
+        setActiveCategory("All recipes");
+        setActiveCuisine("All");
+        setMeals([dish]);
+        setSelectedMeal(dish);
       }
     } catch {
-      setErrorMsg("Could not fetch a random recipe right now.");
+      setErrorMsg("Could not load a surprise recipe.");
     } finally {
       setLoading(false);
     }
   }
 
-  const categories = useMemo(() => {
-    const set = new Set(["All"]);
-    for (const m of meals) {
-      if (m.strCategory) set.add(m.strCategory);
-    }
-    return Array.from(set);
-  }, [meals]);
+  function handleCategoryClick(cat) {
+    setSearchInput("");
+    setActiveCuisine("All");
+    setActiveCategory(cat);
+  }
 
-  const processedMeals = useMemo(() => {
-    const fridgeTokens = fridgeText
+  function handleCuisineChange(e) {
+    setSearchInput("");
+    setActiveCategory("All recipes");
+    setActiveCuisine(e.target.value);
+  }
+
+  function handleResetAll() {
+    setSearchInput("");
+    setFridgeInput("");
+    setActiveCategory("All recipes");
+    setActiveCuisine("All");
+    setActiveDiet("All");
+    setMaxMinutes(75);
+    setSortBy("match");
+    setOnlyFavourites(false);
+  }
+
+  const visibleMeals = useMemo(() => {
+    const fridgeTokens = fridgeInput
       .split(",")
-      .map((item) => item.trim().toLowerCase())
+      .map((token) => token.trim().toLowerCase())
       .filter(Boolean);
 
-    const enriched = meals.map((meal, index) => {
+    const enriched = meals.map((meal, idx) => {
       const ingredients = cleanIngredients(meal);
-      const estMinutes = estimatePrepMinutes(meal, ingredients.length, index);
-      const diet = inferDiet(meal, ingredients);
+      const estMinutes = estimateMinutes(meal, ingredients.length, idx);
+      const diet = detectDiet(meal, ingredients);
 
-      const matchedIngredients =
+      const matched =
         fridgeTokens.length === 0
           ? []
           : ingredients.filter((ing) =>
-              fridgeTokens.some((token) =>
-                ing.name.toLowerCase().includes(token)
-              )
+              fridgeTokens.some((tok) => ing.name.toLowerCase().includes(tok))
             );
 
-      const missingIngredients =
+      const missing =
         fridgeTokens.length === 0
           ? []
           : ingredients.filter(
               (ing) =>
-                !fridgeTokens.some((token) =>
-                  ing.name.toLowerCase().includes(token)
+                !fridgeTokens.some((tok) =>
+                  ing.name.toLowerCase().includes(tok)
                 )
             );
 
-      const matchRatio =
-        fridgeTokens.length === 0 || ingredients.length === 0
+      const totalCount = ingredients.length;
+      const matchPercent =
+        fridgeTokens.length === 0 || totalCount === 0
           ? 0
-          : matchedIngredients.length / ingredients.length;
+          : Math.round((matched.length / totalCount) * 100);
 
       return {
         ...meal,
         ingredients,
         estMinutes,
         diet,
-        matchedCount: matchedIngredients.length,
-        matchPercent: Math.round(matchRatio * 100),
-        missingIngredients,
+        matchedCount: matched.length,
+        matchPercent,
+        missingIngredients: missing,
       };
     });
 
     const filtered = enriched.filter((meal) => {
       if (onlyFavourites && !savedIds.includes(meal.idMeal)) return false;
-      if (selectedCategory !== "All" && meal.strCategory !== selectedCategory) {
-        return false;
-      }
-      if (selectedDiet !== "All" && meal.diet !== selectedDiet) return false;
+      if (activeDiet !== "All" && meal.diet !== activeDiet) return false;
       if (meal.estMinutes > Number(maxMinutes)) return false;
       if (fridgeTokens.length > 0 && meal.matchedCount === 0) return false;
       return true;
@@ -291,29 +292,19 @@ function HomeDashboard({
     return sorted;
   }, [
     meals,
-    fridgeText,
+    fridgeInput,
     onlyFavourites,
     savedIds,
-    selectedCategory,
-    selectedDiet,
+    activeDiet,
     maxMinutes,
     sortBy,
   ]);
-
-  function handleResetFilters() {
-    setFridgeText("");
-    setSelectedCategory("All");
-    setSelectedDiet("All");
-    setMaxMinutes(75);
-    setSortBy("match");
-    setOnlyFavourites(false);
-  }
 
   return (
     <div className={`rb-shell mode-${theme}`}>
       <header className="rb-header">
         <div className="rb-header-inner">
-          <Link to="/" className="rb-brand">
+          <Link to="/" className="rb-brand" onClick={handleResetAll}>
             <span className="rb-brand-mark" />
             <span>RecipeBox</span>
           </Link>
@@ -322,10 +313,9 @@ function HomeDashboard({
             <input
               type="text"
               className="rb-input"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder={t.searchPlaceholder}
-              aria-label="Search recipes"
             />
             <button type="submit" className="rb-btn rb-btn-primary">
               {t.search}
@@ -333,7 +323,7 @@ function HomeDashboard({
             <button
               type="button"
               className="rb-btn rb-btn-secondary"
-              onClick={handleSurpriseMe}
+              onClick={handleSurprise}
             >
               {t.surprise}
             </button>
@@ -343,9 +333,9 @@ function HomeDashboard({
             <button
               type="button"
               className="rb-chip-btn"
-              onClick={() => setShowGroceryDrawer((prev) => !prev)}
+              onClick={() => setGroceryOpen((prev) => !prev)}
             >
-              🛒 {t.shoppingList} ({groceryItems.length})
+              🛒 {t.groceryList} ({groceryItems.length})
             </button>
             <span className="rb-stat-pill">♥ {savedIds.length}</span>
             <button
@@ -373,7 +363,7 @@ function HomeDashboard({
 
             <div className="rb-metrics">
               <div className="rb-metric">
-                <strong>{processedMeals.length}</strong>
+                <strong>{visibleMeals.length}</strong>
                 <span>Recipes Shown</span>
               </div>
               <div className="rb-metric">
@@ -388,17 +378,17 @@ function HomeDashboard({
           </div>
 
           <div className="rb-hero-stage">
-            <DishStage3D activeDish={activeMeal} theme={theme} />
+            <DishStage3D activeDish={selectedMeal} theme={theme} />
           </div>
         </section>
 
-        {showGroceryDrawer && (
+        {groceryOpen && (
           <section className="rb-panel rb-grocery-panel">
             <div className="rb-panel-head">
               <div>
                 <span className="rb-eyebrow">SMART PANTRY &amp; LIST</span>
                 <h2 className="rb-panel-title">
-                  {t.shoppingList} ({groceryItems.length})
+                  {t.groceryList} ({groceryItems.length})
                 </h2>
               </div>
               <div className="rb-inline-actions">
@@ -414,7 +404,7 @@ function HomeDashboard({
                 <button
                   type="button"
                   className="rb-chip-btn"
-                  onClick={() => setShowGroceryDrawer(false)}
+                  onClick={() => setGroceryOpen(false)}
                 >
                   Close
                 </button>
@@ -424,7 +414,7 @@ function HomeDashboard({
             {groceryItems.length === 0 ? (
               <p className="rb-muted-text">
                 No grocery items yet. Enter fridge ingredients below to see
-                missing items on cards and add them with one tap.
+                missing items on recipe cards and add them in one tap.
               </p>
             ) : (
               <ul className="rb-grocery-list">
@@ -450,8 +440,8 @@ function HomeDashboard({
         <section className="rb-panel">
           <div className="rb-panel-head">
             <div>
-              <span className="rb-eyebrow">FRIDGE RESCUE &amp; FILTERS</span>
-              <h2 className="rb-panel-title">Smart Kitchen Controls</h2>
+              <span className="rb-eyebrow">CATEGORY, CUISINE &amp; FRIDGE</span>
+              <h2 className="rb-panel-title">Smart Kitchen Filters</h2>
             </div>
 
             <div className="rb-lang-group">
@@ -476,10 +466,25 @@ function HomeDashboard({
             <input
               type="text"
               className="rb-input"
-              value={fridgeText}
-              onChange={(e) => setFridgeText(e.target.value)}
+              value={fridgeInput}
+              onChange={(e) => setFridgeInput(e.target.value)}
               placeholder={t.fridgePlaceholder}
             />
+
+            <label className="rb-select-box">
+              <span>{t.cuisine}</span>
+              <select
+                className="rb-select"
+                value={activeCuisine}
+                onChange={handleCuisineChange}
+              >
+                {CUISINES.map((area) => (
+                  <option key={area} value={area}>
+                    {area === "All" ? "All Cuisines" : area}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <label className="rb-range-box">
               <span>
@@ -511,16 +516,16 @@ function HomeDashboard({
 
           <div className="rb-filter-row">
             <div className="rb-filter-pills">
-              {categories.map((cat) => (
+              {CATEGORIES.map((category) => (
                 <button
-                  key={cat}
+                  key={category}
                   type="button"
                   className={`rb-pill ${
-                    selectedCategory === cat ? "is-selected" : ""
+                    activeCategory === category ? "is-selected" : ""
                   }`}
-                  onClick={() => setSelectedCategory(cat)}
+                  onClick={() => handleCategoryClick(category)}
                 >
-                  {cat}
+                  {category}
                 </button>
               ))}
             </div>
@@ -531,9 +536,9 @@ function HomeDashboard({
                   key={dietOption}
                   type="button"
                   className={`rb-pill ${
-                    selectedDiet === dietOption ? "is-selected" : ""
+                    activeDiet === dietOption ? "is-selected" : ""
                   }`}
-                  onClick={() => setSelectedDiet(dietOption)}
+                  onClick={() => setActiveDiet(dietOption)}
                 >
                   {dietOption}
                 </button>
@@ -550,9 +555,9 @@ function HomeDashboard({
               <button
                 type="button"
                 className="rb-pill rb-pill-reset"
-                onClick={handleResetFilters}
+                onClick={handleResetAll}
               >
-                {t.clearFilters}
+                {t.reset}
               </button>
             </div>
           </div>
@@ -572,24 +577,24 @@ function HomeDashboard({
           </section>
         )}
 
-        {!loading && !errorMsg && processedMeals.length === 0 && (
+        {!loading && !errorMsg && visibleMeals.length === 0 && (
           <div className="rb-empty-box">
             <p>{t.noResults}</p>
             <button
               type="button"
               className="rb-btn rb-btn-primary"
-              onClick={handleResetFilters}
+              onClick={handleResetAll}
             >
-              {t.clearFilters}
+              {t.reset}
             </button>
           </div>
         )}
 
-        {!loading && processedMeals.length > 0 && (
+        {!loading && visibleMeals.length > 0 && (
           <section className="rb-grid">
-            {processedMeals.map((meal) => {
+            {visibleMeals.map((meal) => {
               const isFav = savedIds.includes(meal.idMeal);
-              const isFocused = activeMeal?.idMeal === meal.idMeal;
+              const isFocused = selectedMeal?.idMeal === meal.idMeal;
               const missingPreview = meal.missingIngredients
                 .slice(0, 3)
                 .map((m) => m.name);
@@ -598,7 +603,7 @@ function HomeDashboard({
                 <article
                   key={meal.idMeal}
                   className={`rb-card ${isFocused ? "is-focused" : ""}`}
-                  onClick={() => setActiveMeal(meal)}
+                  onClick={() => setSelectedMeal(meal)}
                 >
                   <div className="rb-card-media">
                     <img
@@ -618,7 +623,6 @@ function HomeDashboard({
                         e.stopPropagation();
                         onToggleSave(meal.idMeal);
                       }}
-                      aria-label={`Save ${meal.strMeal}`}
                     >
                       {isFav ? "♥ Saved" : "♡ Save"}
                     </button>
@@ -627,31 +631,36 @@ function HomeDashboard({
                   <div className="rb-card-body">
                     <div className="rb-card-meta">
                       <span className="rb-card-cat">
-                        {meal.strCategory || "Dish"}
+                        {meal.strCategory || activeCategory}
                       </span>
                       <span className="rb-card-time">
-                        ~{meal.estMinutes} min • {meal.ingredients.length} ing.
+                        ~{meal.estMinutes} min
+                        {meal.ingredients.length > 0
+                          ? ` • ${meal.ingredients.length} ing.`
+                          : ""}
                       </span>
                     </div>
 
                     <h3 className="rb-card-title">{meal.strMeal}</h3>
 
-                    <p className="rb-card-ing">
-                      {meal.ingredients
-                        .slice(0, 4)
-                        .map((i) => i.label)
-                        .join(" • ")}
-                      {meal.ingredients.length > 4
-                        ? ` • +${meal.ingredients.length - 4} more`
-                        : ""}
-                    </p>
+                    {meal.ingredients.length > 0 && (
+                      <p className="rb-card-ing">
+                        {meal.ingredients
+                          .slice(0, 4)
+                          .map((i) => i.label)
+                          .join(" • ")}
+                        {meal.ingredients.length > 4
+                          ? ` • +${meal.ingredients.length - 4} more`
+                          : ""}
+                      </p>
+                    )}
 
-                    {fridgeText.trim() !== "" && (
+                    {fridgeInput.trim() !== "" && meal.ingredients.length > 0 && (
                       <div className="rb-match-box">
                         <div className="rb-match-top">
                           <span>
                             {meal.matchedCount}/{meal.ingredients.length}{" "}
-                            {t.matchedLabel} ({meal.matchPercent}%)
+                            {t.matched} ({meal.matchPercent}%)
                           </span>
                           {meal.missingIngredients.length > 0 && (
                             <button
@@ -674,7 +683,7 @@ function HomeDashboard({
                         </div>
                         {missingPreview.length > 0 && (
                           <p className="rb-missing-text">
-                            {t.missingPrefix} {missingPreview.join(", ")}
+                            {t.missing} {missingPreview.join(", ")}
                           </p>
                         )}
                       </div>
@@ -734,9 +743,9 @@ export default function App() {
 
   function handleAddGroceryItems(newIngs) {
     setGroceryItems((prev) => {
-      const existingNames = new Set(prev.map((i) => i.name.toLowerCase()));
+      const known = new Set(prev.map((i) => i.name.toLowerCase()));
       const additions = newIngs
-        .filter((item) => !existingNames.has(item.name.toLowerCase()))
+        .filter((item) => !known.has(item.name.toLowerCase()))
         .map((item) => ({
           id: `${item.name.toLowerCase()}-${Date.now()}-${Math.random()
             .toString(36)
@@ -745,27 +754,27 @@ export default function App() {
           label: item.label,
           checked: false,
         }));
-      const merged = [...prev, ...additions];
+      const next = [...prev, ...additions];
       try {
-        localStorage.setItem("recipebox_grocery_v3", JSON.stringify(merged));
+        localStorage.setItem("recipebox_grocery_v3", JSON.stringify(next));
       } catch {
         // Ignore storage errors
       }
-      return merged;
+      return next;
     });
   }
 
   function handleToggleGroceryItem(itemId) {
     setGroceryItems((prev) => {
-      const updated = prev.map((item) =>
+      const next = prev.map((item) =>
         item.id === itemId ? { ...item, checked: !item.checked } : item
       );
       try {
-        localStorage.setItem("recipebox_grocery_v3", JSON.stringify(updated));
+        localStorage.setItem("recipebox_grocery_v3", JSON.stringify(next));
       } catch {
         // Ignore storage errors
       }
-      return updated;
+      return next;
     });
   }
 
@@ -784,7 +793,7 @@ export default function App() {
         <Route
           path="/"
           element={
-            <HomeDashboard
+            <HomeScreen
               savedIds={savedIds}
               onToggleSave={handleToggleSave}
               groceryItems={groceryItems}
