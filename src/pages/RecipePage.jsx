@@ -1,9 +1,71 @@
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { fetchRecipeById } from "../utils/mealApi";
 import DishStage3D from "../components/DishStage3D";
 
-export default function RecipePage({ savedIds, onToggleSave }) {
+class Stage3DErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="stage-box">
+          <div className="stage-bar">
+            <span>Dish Preview</span>
+          </div>
+          <div style={{ padding: "1.25rem", textAlign: "center" }}>
+            <p style={{ margin: 0, fontSize: "0.9rem" }}>
+              3D preview isn&apos;t supported on this screen, showing dish photo instead.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function formatMeal(raw) {
+  if (!raw) return null;
+
+  const ingredients = [];
+  for (let i = 1; i <= 20; i++) {
+    const name = raw[`strIngredient${i}`]?.trim();
+    const measure = raw[`strMeasure${i}`]?.trim();
+    if (name) {
+      ingredients.push({
+        id: `${raw.idMeal}-ing-${i}`,
+        name,
+        measure: measure || "As needed",
+        thumb: `https://www.themealdb.com/images/ingredients/${encodeURIComponent(name)}-Small.png`,
+      });
+    }
+  }
+
+  const steps = (raw.strInstructions || "")
+    .split(/\r?\n+/)
+    .map((line) => line.replace(/^step\s*\d+[:.-]?\s*/i, "").trim())
+    .filter((line) => line.length > 2);
+
+  return {
+    id: raw.idMeal,
+    name: raw.strMeal,
+    category: raw.strCategory || "General",
+    area: raw.strArea || "International",
+    image: raw.strMealThumb,
+    youtube: raw.strYoutube || "",
+    ingredients,
+    steps,
+  };
+}
+
+export default function RecipePage({ savedIds = [], onToggleSave = () => {} }) {
   const { id } = useParams();
   const [meal, setMeal] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -16,17 +78,26 @@ export default function RecipePage({ savedIds, onToggleSave }) {
     setError("");
     setDoneIngredients({});
 
-    fetchRecipeById(id)
+    fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${encodeURIComponent(id)}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load recipe details.");
+        return res.json();
+      })
       .then((data) => {
         if (!active) return;
-        if (!data) {
+        const rawMeal = data?.meals?.[0];
+        if (!rawMeal) {
           setError("We couldn't find that recipe.");
+          setMeal(null);
         } else {
-          setMeal(data);
+          setMeal(formatMeal(rawMeal));
         }
       })
       .catch((err) => {
-        if (active) setError(err.message || "Network error while loading recipe.");
+        if (active) {
+          setError(err.message || "Network error while loading recipe.");
+          setMeal(null);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -54,17 +125,21 @@ export default function RecipePage({ savedIds, onToggleSave }) {
       <div className="center-msg error-card">
         <h2>Oops!</h2>
         <p>{error || "Recipe not found."}</p>
-        <Link to="/" className="btn-primary">← Back to Recipes</Link>
+        <Link to="/" className="btn-primary">
+          ← Back to Recipes
+        </Link>
       </div>
     );
   }
 
-  const isSaved = savedIds.includes(meal.id);
+  const isSaved = Array.isArray(savedIds) && savedIds.includes(meal.id);
 
   return (
     <section className="detail-page">
       <div className="detail-nav">
-        <Link to="/" className="back-btn">← Back to Search</Link>
+        <Link to="/" className="back-btn">
+          ← Back to Search
+        </Link>
         <button
           type="button"
           className={`save-pill ${isSaved ? "saved" : ""}`}
@@ -84,11 +159,13 @@ export default function RecipePage({ savedIds, onToggleSave }) {
           <img src={meal.image} alt={meal.name} className="detail-thumb" />
         </div>
 
-        <DishStage3D
-          imageUrl={meal.image}
-          title={meal.name}
-          ingredientCount={meal.ingredients.length}
-        />
+        <Stage3DErrorBoundary>
+          <DishStage3D
+            imageUrl={meal.image}
+            title={meal.name}
+            ingredientCount={meal.ingredients.length}
+          />
+        </Stage3DErrorBoundary>
       </div>
 
       <div className="detail-bottom-grid">
