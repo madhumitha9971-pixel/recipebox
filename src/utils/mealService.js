@@ -1,6 +1,65 @@
-import { CURATED_INDIAN_RECIPES } from "../data/indianRecipes";
-
 const API_BASE = "https://www.themealdb.com/api/json/v1/1";
+
+export const CURATED_INDIAN_RECIPES = [
+  {
+    idMeal: "rb-ind-101",
+    strMeal: "Crispy Masala Dosa & Sambar",
+    strCategory: "Breakfast",
+    strArea: "South Indian",
+    diet: "Veg",
+    strMealThumb:
+      "https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg",
+    strInstructions:
+      "Soak rice, urad dal, and fenugreek seeds, grind into a smooth batter, and ferment.\nPrepare spiced potato masala with onion, green chilli, mustard seeds, and curry leaves.\nSpread batter thin on a hot tawa, add potato filling, fold, and serve hot.",
+    ingredients: [
+      { name: "Rice", measure: "2 cups" },
+      { name: "Urad Dal", measure: "1/2 cup" },
+      { name: "Potato", measure: "3 medium" },
+      { name: "Onion", measure: "1 large" },
+      { name: "Green Chilli", measure: "2" },
+      { name: "Curry Leaves", measure: "1 sprig" },
+      { name: "Oil", measure: "2 tbsp" },
+    ],
+  },
+  {
+    idMeal: "rb-ind-102",
+    strMeal: "Soft Idli with Tiffin Sambar",
+    strCategory: "Breakfast",
+    strArea: "Tamil Nadu",
+    diet: "Veg",
+    strMealThumb:
+      "https://www.themealdb.com/images/media/meals/urqppr1486979942.jpg",
+    strInstructions:
+      "Pour fermented idli batter into greased idli moulds and steam for 10 to 12 minutes.\nSimmer toor dal with tomato, carrot, sambar masala, and curry leaves.\nServe warm idlis with sambar.",
+    ingredients: [
+      { name: "Rice", measure: "2 cups" },
+      { name: "Urad Dal", measure: "1/2 cup" },
+      { name: "Tomato", measure: "2 medium" },
+      { name: "Carrot", measure: "1 medium" },
+      { name: "Curry Leaves", measure: "1 sprig" },
+      { name: "Salt", measure: "to taste" },
+    ],
+  },
+  {
+    idMeal: "rb-ind-103",
+    strMeal: "Paneer Tomato Masala",
+    strCategory: "Lunch",
+    strArea: "North Indian",
+    diet: "Veg",
+    strMealThumb:
+      "https://www.themealdb.com/images/media/meals/1550440197.jpg",
+    strInstructions:
+      "Saute onion, ginger, and garlic, then cook tomato puree with spices.\nAdd milk or curd for creaminess, fold in paneer cubes, and simmer gently.",
+    ingredients: [
+      { name: "Paneer", measure: "200g" },
+      { name: "Tomato", measure: "3 medium" },
+      { name: "Onion", measure: "1 medium" },
+      { name: "Garlic", measure: "4 cloves" },
+      { name: "Ginger", measure: "1 inch" },
+      { name: "Milk", measure: "1/4 cup" },
+    ],
+  },
+];
 
 const SYNONYM_GROUPS = [
   ["curd", "yogurt", "yoghurt", "dahi"],
@@ -72,8 +131,7 @@ export function inferMealDiet(meal, ingredients = []) {
     return meal.diet;
   }
 
-  const list =
-    ingredients.length > 0 ? ingredients : cleanIngredients(meal);
+  const list = ingredients.length > 0 ? ingredients : cleanIngredients(meal);
   const text = `${meal?.strMeal || ""} ${meal?.strCategory || ""} ${list
     .map((i) => i.name)
     .join(" ")}`.toLowerCase();
