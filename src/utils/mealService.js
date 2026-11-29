@@ -215,28 +215,6 @@ export async function fetchDiscoveryRecipes({
     return Array.from(merged.values());
   }
 
-  if (collection === "Seafood") {
-    const res = await fetch(`${API_BASE}/filter.php?c=Seafood`);
-    if (!res.ok) throw new Error("Failed to load seafood recipes");
-    const data = await res.json();
-    return Array.isArray(data.meals) ? data.meals : [];
-  }
-
-  if (collection === "Desserts") {
-    const desRes = await fetch(`${API_BASE}/filter.php?c=Dessert`);
-    const desData = desRes.ok ? await desRes.json() : { meals: [] };
-    const apiDes = Array.isArray(desData.meals) ? desData.meals : [];
-    const curDes = CURATED_INDIAN_RECIPES.filter(
-      (m) => m.strCategory === "Desserts"
-    );
-
-    const merged = new Map();
-    for (const item of [...curDes, ...apiDes]) {
-      merged.set(item.idMeal, item);
-    }
-    return Array.from(merged.values());
-  }
-
   const [seaRes, pastaRes] = await Promise.all([
     fetch(`${API_BASE}/filter.php?c=Seafood`),
     fetch(`${API_BASE}/filter.php?c=Pasta`),
