@@ -6,79 +6,85 @@ import "./App.css";
 
 const SEARCH_API = "https://www.themealdb.com/api/json/v1/1/search.php?s=";
 const RANDOM_API = "https://www.themealdb.com/api/json/v1/1/random.php";
+const STARTER_TERMS = ["chicken", "paneer", "pasta", "cake"];
 
-function extractIngredients(meal) {
-  const items = [];
+function getIngredients(meal) {
+  const list = [];
   for (let i = 1; i <= 20; i++) {
     const ing = meal[`strIngredient${i}`]?.trim();
     const measure = meal[`strMeasure${i}`]?.trim();
     if (ing) {
-      items.push(measure ? `${measure} ${ing}` : ing);
+      list.push(measure ? `${measure} ${ing}` : ing);
     }
   }
-  return items;
+  return list;
 }
 
-const COPY = {
-  en: {
-    eyebrow: "EVERYDAY HOME KITCHEN",
-    headlineStart: "Simple, Soulful Recipes for ",
-    headlineAccent: "Every Table",
-    subhead:
-      "Search live recipes from TheMealDB, match ingredients from your fridge, plan meals within your time & budget, and preview dishes in 3D.",
-    plannerTitle: "Kitchen Planner",
-    plannerSub: "Fridge Rescue, Time & Budget Controls",
-    fridgePlaceholder: "Filter by ingredient in your fridge (e.g., paneer, egg, rice)...",
-    maxMinutesLabel: "Max Prep/Cook Time",
-    budgetLabel: "Budget Tier",
-    searchPlaceholder: "Search TheMealDB recipes (e.g., dosa, paneer, chicken, pasta)...",
-    searchBtn: "Search",
-    surpriseBtn: "Surprise me",
-  },
-  ta: {
-    eyebrow: "தினசரி வீட்டு சமையலறை",
-    headlineStart: "ஒவ்வொரு மேசைக்கும் எளிய, சுவையான ",
-    headlineAccent: "சமையல் குறிப்புகள்",
-    subhead:
-      "TheMealDB மூலம் நேரடி சமையல் குறிப்புகளைத் தேடுங்கள், உங்கள் கைவசம் உள்ள பொருட்களைப் பொருத்துங்கள், மற்றும் 3D-யில் பாருங்கள்.",
-    plannerTitle: "சமையல் திட்டமிடல்",
-    plannerSub: "பொருட்கள், நேரம் & பட்ஜெட் கட்டுப்பாடுகள்",
-    fridgePlaceholder: "உங்களிடம் உள்ள பொருளைக் கொண்டு வடிகட்டவும் (எ.கா. paneer, egg)...",
-    maxMinutesLabel: "அதிகபட்ச நேரம்",
-    budgetLabel: "பட்ஜெட் நிலை",
-    searchPlaceholder: "உணவுப் பெயரைத் தேடுங்கள் (எ.கா. dosa, paneer, chicken)...",
-    searchBtn: "தேடு",
-    surpriseBtn: "ஆச்சரிய உணவு",
-  },
-};
+async function fetchMealsForTerms(terms) {
+  const results = await Promise.all(
+    terms.map(async (term) => {
+      const res = await fetch(`${SEARCH_API}${encodeURIComponent(term.trim())}`);
+      const data = await res.json();
+      return Array.isArray(data.meals) ? data.meals : [];
+    })
+  );
 
-function HomePage({ savedIds, onToggleSave }) {
+  const unique = new Map();
+  for (const group of results) {
+    for (const meal of group) {
+      unique.set(meal.idMeal, meal);
+    }
+  }
+  return Array.from(unique.values());
+}
+
+function HomePrototype({ savedIds, onToggleSave }) {
   const [theme, setTheme] = useState("dark");
   const [lang, setLang] = useState("en");
-  const [query, setQuery] = useState("paneer");
-  const [fridgeInput, setFridgeInput] = useState("");
-  const [maxTime, setMaxTime] = useState(45);
-  const [budget, setBudget] = useState("All");
+  const [searchInput, setSearchInput] = useState("");
+  const [fridgeFilter, setFridgeFilter] = useState("");
+  const [maxMinutes, setMaxMinutes] = useState(90);
   const [meals, setMeals] = useState([]);
   const [selectedMeal, setSelectedMeal] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const t = COPY[lang] || COPY.en;
+  useEffect(() => {
+    let active = true;
+    async function boot() {
+      setLoading(true);
+      setError("");
+      try {
+        const list = await fetchMealsForTerms(STARTER_TERMS);
+        if (!active) return;
+        setMeals(list);
+        setSelectedMeal(list[0] || null);
+      } catch {
+        if (!active) return;
+        setError("Could not load recipes from TheMealDB.");
+        setMeals([]);
+        setSelectedMeal(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    boot();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  async function searchMeals(term) {
+  async function handleSearch(e) {
+    e.preventDefault();
+    const clean = searchInput.trim();
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(
-        `${SEARCH_API}${encodeURIComponent(term.trim())}`
-      );
-      const data = await response.json();
-      const list = Array.isArray(data.meals) ? data.meals : [];
+      const list = await fetchMealsForTerms(clean ? [clean] : STARTER_TERMS);
       setMeals(list);
       setSelectedMeal(list[0] || null);
     } catch {
-      setError("Could not connect to TheMealDB.");
+      setError("Search failed. Please try again.");
       setMeals([]);
       setSelectedMeal(null);
     } finally {
@@ -86,63 +92,49 @@ function HomePage({ savedIds, onToggleSave }) {
     }
   }
 
-  async function fetchRandomMeal() {
+  async function handleSurprise() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(RANDOM_API);
-      const data = await response.json();
-      const randomItem = data.meals?.[0] || null;
-      if (randomItem) {
-        setQuery(randomItem.strMeal);
-        setMeals([randomItem]);
-        setSelectedMeal(randomItem);
+      const res = await fetch(RANDOM_API);
+      const data = await res.json();
+      const dish = data.meals?.[0] || null;
+      if (dish) {
+        setSearchInput(dish.strMeal);
+        setMeals([dish]);
+        setSelectedMeal(dish);
       }
     } catch {
-      setError("Could not load a surprise recipe.");
+      setError("Could not fetch a surprise dish.");
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => {
-    searchMeals("paneer");
-  }, []);
+  const visibleMeals = useMemo(() => {
+    const terms = fridgeFilter
+      .split(",")
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
 
-  const enrichedMeals = useMemo(() => {
     return meals
-      .map((meal, idx) => {
-        const ingredients = extractIngredients(meal);
-        const estimatedMins = 15 + ((ingredients.length * 3 + idx * 5) % 45);
-        const estimatedCost = ingredients.length <= 7 ? "Budget" : "Standard";
-        return {
-          ...meal,
-          ingredients,
-          estimatedMins,
-          estimatedCost,
-        };
+      .map((meal, index) => {
+        const ingredients = getIngredients(meal);
+        const estMins = 20 + ((ingredients.length * 4 + index * 3) % 50);
+        return { ...meal, ingredients, estMins };
       })
       .filter((meal) => {
-        const matchesTime = meal.estimatedMins <= Number(maxTime);
-        const matchesBudget =
-          budget === "All" || meal.estimatedCost === budget;
-        const fridgeTerms = fridgeInput
-          .split(",")
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean);
+        const withinTime = meal.estMins <= Number(maxMinutes);
         const matchesFridge =
-          fridgeTerms.length === 0 ||
-          fridgeTerms.some((term) =>
+          terms.length === 0 ||
+          terms.some((term) =>
             meal.ingredients.some((ing) => ing.toLowerCase().includes(term))
           );
-        return matchesTime && matchesBudget && matchesFridge;
+        return withinTime && matchesFridge;
       });
-  }, [meals, maxTime, budget, fridgeInput]);
+  }, [meals, fridgeFilter, maxMinutes]);
 
-  function handleSearchSubmit(e) {
-    e.preventDefault();
-    searchMeals(query);
-  }
+  const isTamil = lang === "ta";
 
   return (
     <div className={`app-shell theme-${theme}`}>
@@ -157,7 +149,9 @@ function HomePage({ savedIds, onToggleSave }) {
           <button
             type="button"
             className="toggle-btn"
-            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            onClick={() =>
+              setTheme((prev) => (prev === "dark" ? "light" : "dark"))
+            }
           >
             {theme === "dark" ? "☀ Light" : "🌙 Dark"}
           </button>
@@ -165,65 +159,90 @@ function HomePage({ savedIds, onToggleSave }) {
       </header>
 
       <main className="main-wrap">
-        <section className="hero-grid">
-          <div className="hero-left">
-            <span className="eyebrow">{t.eyebrow}</span>
+        <section className="hero-panel">
+          <div className="hero-copy">
+            <span className="eyebrow">
+              {isTamil ? "தினசரி வீட்டு சமையலறை" : "EVERYDAY HOME KITCHEN"}
+            </span>
             <h1 className="hero-title">
-              {t.headlineStart}
-              <span className="accent-text">{t.headlineAccent}</span>
+              {isTamil ? (
+                <>
+                  ஒவ்வொரு மேசைக்கும் எளிய, சுவையான{" "}
+                  <span className="accent">சமையல் குறிப்புகள்</span>
+                </>
+              ) : (
+                <>
+                  Simple, Soulful Recipes for{" "}
+                  <span className="accent">Every Table</span>
+                </>
+              )}
             </h1>
-            <p className="hero-sub">{t.subhead}</p>
+            <p className="hero-sub">
+              {isTamil
+                ? "TheMealDB-இல் உள்ள உணவுகளைத் தேடுங்கள், பொருட்களைப் பொருத்துங்கள், மற்றும் 3D-யில் பாருங்கள்."
+                : "Match ingredients from your fridge, explore dishes from TheMealDB, and preview plates in 3D."}
+            </p>
 
-            <div className="meta-chips">
-              <span className="chip">{enrichedMeals.length} Live Dishes</span>
+            <div className="chips">
+              <span className="chip">{visibleMeals.length} Dishes Shown</span>
               <span className="chip">♥ {savedIds.length} Saved</span>
               <span className="chip">⏱ Kitchen Planner</span>
             </div>
 
-            <form className="search-bar" onSubmit={handleSearchSubmit}>
+            <form className="search-form" onSubmit={handleSearch}>
               <input
                 type="text"
-                className="input-field"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.searchPlaceholder}
+                className="input-box"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={
+                  isTamil
+                    ? "உணவுப் பெயரைத் தேடுங்கள் (chicken, dosa)..."
+                    : "Search dish name (chicken, pasta, dosa)..."
+                }
               />
-              <button type="submit" className="btn-orange">
-                {t.searchBtn}
+              <button type="submit" className="btn-accent">
+                {isTamil ? "தேடு" : "Search"}
               </button>
               <button
                 type="button"
-                className="btn-ghost"
-                onClick={fetchRandomMeal}
+                className="btn-muted"
+                onClick={handleSurprise}
               >
-                {t.surpriseBtn}
+                {isTamil ? "ஆச்சரியம்" : "Surprise me"}
               </button>
             </form>
           </div>
 
-          <div className="hero-right">
+          <div className="hero-stage">
             <DishStage3D activeDish={selectedMeal} theme={theme} />
           </div>
         </section>
 
-        <section className="planner-card">
-          <div className="planner-top">
+        <section className="planner-panel">
+          <div className="planner-head">
             <div>
-              <span className="eyebrow">✦ {t.plannerTitle}</span>
-              <h2 className="planner-heading">{t.plannerSub}</h2>
+              <span className="eyebrow">
+                {isTamil ? "✦ சமையல் திட்டமிடல்" : "✦ KITCHEN PLANNER"}
+              </span>
+              <h2 className="planner-title">
+                {isTamil
+                  ? "பொருட்கள் & நேரக் கட்டுப்பாடுகள்"
+                  : "Fridge Rescue & Time Controls"}
+              </h2>
             </div>
 
-            <div className="lang-switch">
+            <div className="lang-toggle">
               <button
                 type="button"
-                className={`lang-btn ${lang === "en" ? "active" : ""}`}
+                className={`lang-btn ${!isTamil ? "active" : ""}`}
                 onClick={() => setLang("en")}
               >
                 English
               </button>
               <button
                 type="button"
-                className={`lang-btn ${lang === "ta" ? "active" : ""}`}
+                className={`lang-btn ${isTamil ? "active" : ""}`}
                 onClick={() => setLang("ta")}
               >
                 தமிழ் (Tamil)
@@ -231,76 +250,67 @@ function HomePage({ savedIds, onToggleSave }) {
             </div>
           </div>
 
-          <div className="planner-controls">
+          <div className="planner-row">
             <input
               type="text"
-              className="input-field"
-              value={fridgeInput}
-              onChange={(e) => setFridgeInput(e.target.value)}
-              placeholder={t.fridgePlaceholder}
+              className="input-box"
+              value={fridgeFilter}
+              onChange={(e) => setFridgeFilter(e.target.value)}
+              placeholder={
+                isTamil
+                  ? "உங்களிடம் உள்ள பொருள் (எ.கா. egg, cheese, rice)..."
+                  : "Ingredients you have (e.g., egg, cheese, garlic)..."
+              }
             />
 
-            <label className="control-box">
+            <label className="time-control">
               <span>
-                {t.maxMinutesLabel}: <strong>{maxTime}m</strong>
+                {isTamil ? "அதிகபட்ச நேரம்" : "Max Time"}: <strong>{maxMinutes}m</strong>
               </span>
               <input
                 type="range"
-                min="15"
-                max="75"
+                min="20"
+                max="90"
                 step="5"
-                value={maxTime}
-                onChange={(e) => setMaxTime(e.target.value)}
+                value={maxMinutes}
+                onChange={(e) => setMaxMinutes(e.target.value)}
               />
-            </label>
-
-            <label className="control-box">
-              <span>{t.budgetLabel}</span>
-              <select
-                className="select-field"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-              >
-                <option value="All">All Budgets</option>
-                <option value="Budget">Budget Friendly</option>
-                <option value="Standard">Standard</option>
-              </select>
             </label>
           </div>
         </section>
 
         {error && <p className="feedback error">{error}</p>}
-        {loading && <p className="feedback">Fetching recipes from TheMealDB...</p>}
-        {!loading && !error && enrichedMeals.length === 0 && (
+        {loading && <p className="feedback">Loading recipes...</p>}
+        {!loading && !error && visibleMeals.length === 0 && (
           <p className="feedback">
-            No matching dishes found. Try another search word or widen the time/budget filter.
+            No dishes match right now. Try clearing the fridge filter or moving the time slider up.
           </p>
         )}
 
-        <section className="cards-grid">
-          {enrichedMeals.map((meal) => {
+        <section className="recipe-grid">
+          {visibleMeals.map((meal) => {
             const isSaved = savedIds.includes(meal.idMeal);
-            const isActive = selectedMeal?.idMeal === meal.idMeal;
+            const isSelected = selectedMeal?.idMeal === meal.idMeal;
 
             return (
               <article
                 key={meal.idMeal}
-                className={`meal-card ${isActive ? "active" : ""}`}
+                className={`recipe-card ${isSelected ? "selected" : ""}`}
                 onClick={() => setSelectedMeal(meal)}
               >
-                <div className="meal-img-wrap">
+                <div className="card-img-box">
                   <img
                     src={meal.strMealThumb}
                     alt={meal.strMeal}
-                    className="meal-img"
+                    className="card-img"
                     loading="lazy"
                   />
                   {meal.strArea && (
-                    <span className="meal-tag">{meal.strArea}</span>
+                    <span className="card-area">{meal.strArea}</span>
                   )}
                   <button
                     type="button"
-                    className={`save-btn ${isSaved ? "is-saved" : ""}`}
+                    className={`card-save ${isSaved ? "saved" : ""}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleSave(meal.idMeal);
@@ -310,18 +320,18 @@ function HomePage({ savedIds, onToggleSave }) {
                   </button>
                 </div>
 
-                <div className="meal-body">
-                  <div className="meal-meta-row">
-                    <span className="meal-cat">
+                <div className="card-content">
+                  <div className="card-top-meta">
+                    <span className="card-cat">
                       {meal.strCategory || "Recipe"}
                     </span>
-                    <span className="meal-time">
-                      ~{meal.estimatedMins}m • {meal.ingredients.length} ing.
+                    <span className="card-mins">
+                      ~{meal.estMins}m • {meal.ingredients.length} ing.
                     </span>
                   </div>
 
-                  <h3 className="meal-title">{meal.strMeal}</h3>
-                  <p className="meal-ing">
+                  <h3 className="card-title">{meal.strMeal}</h3>
+                  <p className="card-ing">
                     {meal.ingredients.slice(0, 5).join(", ")}
                     {meal.ingredients.length > 5
                       ? ` +${meal.ingredients.length - 5} more`
@@ -331,10 +341,10 @@ function HomePage({ savedIds, onToggleSave }) {
                   <Link
                     to={`/recipe/${meal.idMeal}`}
                     state={{ meal }}
-                    className="meal-link"
+                    className="card-open"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    Open Full Recipe &amp; 3D View →
+                    View Recipe →
                   </Link>
                 </div>
               </article>
@@ -349,8 +359,8 @@ function HomePage({ savedIds, onToggleSave }) {
 export default function App() {
   const [savedIds, setSavedIds] = useState(() => {
     try {
-      const saved = localStorage.getItem("recipebox_saved_meals");
-      return saved ? JSON.parse(saved) : [];
+      const raw = localStorage.getItem("recipebox_saved_v3");
+      return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
     }
@@ -358,15 +368,15 @@ export default function App() {
 
   function handleToggleSave(id) {
     setSavedIds((prev) => {
-      const updated = prev.includes(id)
+      const next = prev.includes(id)
         ? prev.filter((item) => item !== id)
         : [...prev, id];
       try {
-        localStorage.setItem("recipebox_saved_meals", JSON.stringify(updated));
+        localStorage.setItem("recipebox_saved_v3", JSON.stringify(next));
       } catch {
-        // Ignore storage errors on mobile
+        // Ignore storage errors
       }
-      return updated;
+      return next;
     });
   }
 
@@ -376,13 +386,19 @@ export default function App() {
         <Route
           path="/"
           element={
-            <HomePage savedIds={savedIds} onToggleSave={handleToggleSave} />
+            <HomePrototype
+              savedIds={savedIds}
+              onToggleSave={handleToggleSave}
+            />
           }
         />
         <Route
           path="/recipe/:id"
           element={
-            <RecipePage savedIds={savedIds} onToggleSave={handleToggleSave} />
+            <RecipePage
+              savedIds={savedIds}
+              onToggleSave={handleToggleSave}
+            />
           }
         />
       </Routes>
