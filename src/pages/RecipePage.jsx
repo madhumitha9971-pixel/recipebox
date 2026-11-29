@@ -10,15 +10,16 @@ export default function RecipePage({
   const { id } = useParams();
   const location = useLocation();
   const stateMeal = location.state?.meal || null;
-  const hasDetails = Boolean(stateMeal?.strInstructions);
+  const hasInstructions = Boolean(stateMeal?.strInstructions);
 
-  const [meal, setMeal] = useState(hasDetails ? stateMeal : null);
-  const [loading, setLoading] = useState(!hasDetails);
+  const [meal, setMeal] = useState(hasInstructions ? stateMeal : null);
+  const [loading, setLoading] = useState(!hasInstructions);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    async function load() {
+
+    async function loadDetail() {
       setLoading(true);
       setError("");
       try {
@@ -28,14 +29,14 @@ export default function RecipePage({
         if (!data) setError("Recipe not found.");
       } catch {
         if (!active) return;
-        setError("Failed to load recipe.");
+        setError("Failed to load recipe details.");
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    if (!hasDetails || String(stateMeal?.idMeal) !== String(id)) {
-      load();
+    if (!hasInstructions || String(stateMeal?.idMeal) !== String(id)) {
+      loadDetail();
     } else {
       setMeal(stateMeal);
       setLoading(false);
@@ -44,7 +45,7 @@ export default function RecipePage({
     return () => {
       active = false;
     };
-  }, [id, hasDetails, stateMeal]);
+  }, [id, hasInstructions, stateMeal]);
 
   const ingredients = cleanIngredients(meal);
   const isSaved = meal ? savedIds.includes(meal.idMeal) : false;
