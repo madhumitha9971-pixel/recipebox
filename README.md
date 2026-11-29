@@ -8,20 +8,20 @@ A clean, responsive recipe showcase with prop-driven components, dietary filteri
 
 <br/>
 
-![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-5-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-Custom-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![Three.js](https://img.shields.io/badge/Three.js-3D-000000?style=for-the-badge&logo=threedotjs&logoColor=white)
-![SkillMe](https://img.shields.io/badge/SkillMe-Internship-F97316?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)
-
-<br/>
+<p align="center">
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
+  <img src="https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/CSS3-Custom-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3" />
+  <img src="https://img.shields.io/badge/Three.js-3D-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+  <img src="https://img.shields.io/badge/SkillMe-Internship-F97316?style=flat-square" alt="SkillMe" />
+  <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="License" />
+</p>
 
 [**🚀 Live Demo**](https://recipebox-psi-black.vercel.app) &nbsp;•&nbsp; [**📂 Repository**](https://github.com/MADHUMITHA9971/PIXEL-FLAVOR-MATRIX) &nbsp;•&nbsp; [**📜 License**](./LICENSE)
 
 <br/>
 
-<img src="./screenshots/preview.png" alt="RecipeBox Preview" width="900" />
+<img src="preview.png" alt="RecipeBox Preview" width="900" />
 
 </div>
 
@@ -152,8 +152,7 @@ PIXEL-FLAVOR-MATRIX/
 ├── vite.config.js
 ├── vercel.json               # SPA rewrite for client-side routing
 ├── LICENSE
-├── screenshots/
-│   └── preview.png           # README preview image
+├── preview.png               # README preview image
 └── src/
     ├── main.jsx              # React DOM entry
     ├── App.jsx               # Layout, filter state, responsive grid
