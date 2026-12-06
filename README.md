@@ -110,16 +110,6 @@ RecipeBox is my project for the **SkillMe Frontend Engineer Virtual Internship**
 
 ---
 
-## 🖼️ Screenshots
-
-> Week 4 screenshots live in the `screenshots/` folder of the repository.
-
-| Recipe Detail & Add to Plan | 7-Day Planner & Shopping List |
-|---|---|
-| ![Recipe Detail and Add to Plan](./screenshots/week4-recipe-plan.png) | ![Weekly Planner and Shopping List](./screenshots/week4-planner-list.png) |
-
----
-
 ## 🧰 Tech Stack
 
 | Layer | Technology |
