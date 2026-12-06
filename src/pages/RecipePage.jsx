@@ -1,117 +1,179 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { cleanIngredients, fetchMealDetailsById } from "../utils/mealService";
+import { usePlanner } from "../context/PlannerContext";
 
-export default function RecipePage({
-  savedIds = [],
-  onToggleSave,
-  onAddGroceryItems,
-}) {
+const LOOKUP_URL = "https://www.themealdb.com/api/json/v1/1/lookup.php?i=";
+
+function parseIngredients(meal) {
+  if (!meal) return [];
+  if (Array.isArray(meal.ingredients) && meal.ingredients.length > 0) {
+    return meal.ingredients;
+  }
+  const list = [];
+  for (let i = 1; i <= 20; i++) {
+    const ing = meal[`strIngredient${i}`]?.trim();
+    const measure = meal[`strMeasure${i}`]?.trim();
+    if (ing) {
+      list.push(measure ? `${measure} ${ing}` : ing);
+    }
+  }
+  return list;
+}
+
+export default function RecipePage() {
   const { id } = useParams();
   const location = useLocation();
-  const stateMeal = location.state?.meal || null;
-  const hasInstructions = Boolean(stateMeal?.strInstructions);
+  const {
+    days,
+    favourites,
+    totalPlannedMeals,
+    toggleFavourite,
+    addRecipeToDay,
+  } = usePlanner();
 
-  const [meal, setMeal] = useState(hasInstructions ? stateMeal : null);
-  const [loading, setLoading] = useState(!hasInstructions);
-  const [error, setError] = useState("");
+  const [meal, setMeal] = useState(location.state?.meal || null);
+  const [loading, setLoading] = useState(!location.state?.meal);
+  const [selectedDay, setSelectedDay] = useState("Mon");
+  const [addedBanner, setAddedBanner] = useState("");
 
   useEffect(() => {
+    if (meal && String(meal.idMeal) === String(id)) return;
     let active = true;
 
-    async function loadDetail() {
+    async function loadMeal() {
       setLoading(true);
-      setError("");
       try {
-        const data = await fetchMealDetailsById(id);
-        if (!active) return;
-        setMeal(data);
-        if (!data) {
-          setError("Recipe not found.");
+        const res = await fetch(`${LOOKUP_URL}${encodeURIComponent(id)}`);
+        const data = await res.json();
+        if (active) {
+          setMeal(data.meals?.[0] || null);
         }
       } catch {
-        if (!active) return;
-        setError("Could not load recipe details.");
+        if (active) setMeal(null);
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     }
 
-    if (!hasInstructions || String(stateMeal?.idMeal) !== String(id)) {
-      loadDetail();
-    } else {
-      setMeal(stateMeal);
-      setLoading(false);
-    }
-
+    loadMeal();
     return () => {
       active = false;
     };
-  }, [id, hasInstructions, stateMeal]);
+  }, [id, meal]);
 
-  const ingredients = cleanIngredients(meal);
-  const isSaved = meal ? savedIds.includes(meal.idMeal) : false;
+  const isSaved = meal ? favourites.includes(String(meal.idMeal)) : false;
+  const ingredients = parseIngredients(meal);
+
+  function handleAddToPlan(e) {
+    e.preventDefault();
+    if (!meal) return;
+
+    addRecipeToDay(selectedDay, {
+      id: String(meal.idMeal),
+      name: meal.strMeal,
+      ingredients,
+      category: meal.strCategory || "Dish",
+      thumb: meal.strMealThumb || "",
+    });
+
+    setAddedBanner(`Added "${meal.strMeal}" to ${selectedDay}.`);
+  }
 
   return (
-    <div className="rb-shell mode-dark">
-      <header className="rb-header">
-        <div className="rb-header-inner">
-          <Link to="/" className="rb-brand">
-            <span className="rb-brand-mark" />
+    <div className="app-shell theme-dark">
+      <header className="navbar">
+        <div className="nav-left-group">
+          <Link to="/" className="brand">
+            <span className="brand-dot" />
             <span>RecipeBox</span>
           </Link>
+          <Link to="/planner" className="nav-link-btn">
+            Planner ({totalPlannedMeals})
+          </Link>
+        </div>
 
+        <div className="nav-actions">
+          <span className="pill-badge">♥ {favourites.length} Saved</span>
           {meal && (
-            <div className="rb-header-actions">
-              <button
-                type="button"
-                className="rb-chip-btn"
-                onClick={() => onAddGroceryItems?.(ingredients)}
-              >
-                + Grocery
-              </button>
-              <button
-                type="button"
-                className="rb-chip-btn"
-                onClick={() => onToggleSave?.(meal.idMeal)}
-              >
-                {isSaved ? "Saved" : "Save"}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="toggle-btn"
+              onClick={() => toggleFavourite(meal.idMeal)}
+            >
+              {isSaved ? "♥ Saved" : "♡ Save"}
+            </button>
           )}
         </div>
       </header>
 
-      <main className="rb-main">
-        {loading && <p className="rb-alert">Loading recipe...</p>}
+      <main className="main-wrap">
+        <div className="subnav-row">
+          <Link to="/" className="back-link">
+            ← Back to Dishes
+          </Link>
+          <Link to="/planner" className="back-link">
+            Open Weekly Planner →
+          </Link>
+        </div>
 
-        {!loading && error && (
-          <div className="rb-empty-box">
-            <p>{error}</p>
-            <Link to="/" className="rb-btn rb-btn-primary">
-              Back Home
-            </Link>
-          </div>
+        {loading && <p className="feedback">Loading recipe details...</p>}
+        {!loading && !meal && (
+          <p className="feedback">
+            Recipe not found. <Link to="/">Go back home</Link>
+          </p>
         )}
 
         {!loading && meal && (
-          <article className="rb-detail">
+          <article className="detail-card">
             <img
               src={meal.strMealThumb}
               alt={meal.strMeal}
-              className="rb-detail-hero"
+              className="detail-img"
             />
-            <div className="rb-detail-content">
-              <h1 className="rb-title">{meal.strMeal}</h1>
+            <div className="detail-body">
+              <span className="eyebrow">
+                {meal.strArea || "Kitchen"} • {meal.strCategory || "Dish"}
+              </span>
+              <h1 className="hero-title">{meal.strMeal}</h1>
+
+              <form className="plan-bar" onSubmit={handleAddToPlan}>
+                <label className="plan-select-wrap">
+                  <span>Day</span>
+                  <select
+                    className="select-field"
+                    value={selectedDay}
+                    onChange={(e) => {
+                      setSelectedDay(e.target.value);
+                      setAddedBanner("");
+                    }}
+                  >
+                    {days.map((day) => (
+                      <option key={day} value={day}>
+                        {day}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <button type="submit" className="btn-accent">
+                  Add to plan
+                </button>
+
+                <Link to="/planner" className="btn-muted link-as-btn">
+                  View Planner
+                </Link>
+              </form>
+
+              {addedBanner && <p className="plan-confirm">{addedBanner}</p>}
+
               <h2>Ingredients</h2>
-              <ul className="rb-ing-list">
-                {ingredients.map((item) => (
-                  <li key={item.id}>{item.label}</li>
+              <ul className="ing-list">
+                {ingredients.map((item, index) => (
+                  <li key={`${item}-${index}`}>{item}</li>
                 ))}
               </ul>
-              <h2>Instructions</h2>
+
+              <h2>Cooking Instructions</h2>
               <p className="instructions-text">{meal.strInstructions}</p>
             </div>
           </article>
